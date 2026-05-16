@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Fleet Heartbeat Dashboard</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+      padding: 20px;
+      background: #0d1117;
+      color: #c9d1d9;
+      margin: 0;
+      min-height: 100vh;
+    }
+    h1 { margin: 0 0 5px; font-size: 24px; }
+    .subtitle { color: #8b949e; font-size: 14px; margin-bottom: 20px; }
+    .summary {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+    .stat {
+      padding: 16px;
+      border-radius: 8px;
+      background: #161b22;
+      border: 1px solid #30363d;
+    }
+    .stat-label { font-size: 12px; color: #8b949e; margin-bottom: 4px; }
+    .stat-value { font-size: 24px; font-weight: 600; }
+    .stat.ok .stat-value { color: #3fb950; }
+    .stat.degraded .stat-value { color: #d29922; }
+    .stat.down .stat-value { color: #f85149; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: #161b22;
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    th, td {
+      padding: 12px;
+      text-align: left;
+      border-bottom: 1px solid #30363d;
+    }
+    th {
+      background: #21262d;
+      font-weight: 600;
+      color: #8b949e;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    tr:last-child td { border-bottom: none; }
+    .agent-name { font-weight: 600; color: #c9d1d9; }
+    .agent-host { font-size: 11px; color: #8b949e; }
+    .status-badge {
+      display: inline-block;
+      padding: 4px 8px;
+      border-radius: 12px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .status-ok { background: rgba(31, 111, 235, 0.2); color: #58a6ff; }
+    .status-degraded { background: rgba(210, 153, 34, 0.2); color: #d29922; }
+    .status-down { background: rgba(248, 81, 73, 0.2); color: #f85149; }
+
+    .metric-cell { font-family: 'SF Mono', 'Consolas', monospace; font-size: 13px; }
+    .metric-good { color: #3fb950; }
+    .metric-warn { color: #d29922; }
+    .metric-crit { color: #f85149; }
+
+    .chart-bar {
+      height: 6px;
+      background: #30363d;
+      border-radius: 3px;
+      overflow: hidden;
+      margin-top: 4px;
+    }
+    .chart-fill { height: 100%; transition: width 0.5s ease; }
+    .fill-ram { background: linear-gradient(90deg, #58a6ff, #79c0ff); }
+    .fill-cpu { background: linear-gradient(90deg, #3fb950, #56d364); }
+    .fill-latency { background: linear-gradient(90deg, #d29922, #e3b341); }
+
+    .sparkline { display: block; vertical-align: middle; }
+    .no-data { color: #484f58; font-size: 12px; }
+
+    @media (max-width: 768px) {
+      table { font-size: 12px; }
+      .summary { grid-template-columns: repeat(2, 1fr); }
+    }
+  </style>
+</head>
+<body>
+  <h1>Fleet Heartbeat Dashboard</h1>
+  <p class="subtitle">
+    Last updated: <span id="timestamp">Loading...</span>
+    <small>(auto-refresh 30s)</small>
+    <button onclick="refreshNow()" style="float: right; padding: 4px 12px; background: #238636; color: white; border: none; border-radius: 4px; cursor: pointer;">Refresh Now</button>
+  </p>
+
+  <div class="summary" id="summary">
+    <div class="stat ok"><div class="stat-label">Online</div><div class="stat-value" id="stat-online">-</div></div>
+    <div class="stat"><div class="stat-label">Avg RAM</div><div class="stat-value" id="stat-ram">-</div></div>
+    <div class="stat"><div class="stat-label">Avg CPU</div><div class="stat-value" id="stat-cpu">-</div></div>
+    <div class="stat"><div class="stat-label">Avg Latency</div><div class="stat-value" id="stat-latency">-</div></div>
+  </div>
+
+  <table>
+    <thead>
+      <tr>
+        <th>Agent</th>
+        <th>Status</th>
+        <th>RAM Usage</th>
+        <th>CPU Usage</th>
+        <th>Response Time</th>
+        <th>Last Seen</th>
+      </tr>
+    </thead>
+    <tbody id="agents-table">
+      <tr><td colspan="6" style="text-align: center; color: #8b949e;">Loading...</td></tr>
+    </tbody>
+  </table>
+
+  <script>
+    let agentsData = {};
+
+    function formatRam(mb) {
+      if (mb == null) return '-';
+      if (mb >= 1024) return `${(mb / 1024).toFixed(1)}GB`;
+      return `${Math.round(mb)}MB`;
+    }
+
+    function formatCpu(pct) {
+      return pct != null ? `${pct.toFixed(1)}%` : '-';
+    }
+
+    function formatLatency(ms) {
+      return ms != null ? `${ms}ms` : '-';
+    }
+
+    function formatDate(isoString) {
+      if (!isoString) return 'Never';
+      return new Date(isoString).toLocaleTimeString();
+    }
+
+    function getRamClass(mb) {
+      if (mb == null) return '';
+      if (mb > 450) return 'metric-crit';
+      if (mb > 350) return 'metric-warn';
+      return 'metric-good';
+    }
+
+    function getCpuClass(pct) {
+      if (pct == null) return '';
+      if (pct > 80) return 'metric-crit';
+      if (pct > 60) return 'metric-warn';
+      return 'metric-good';
+    }
+
+    function getLatencyClass(ms) {
+      if (ms == null) return '';
+      if (ms > 500) return 'metric-crit';
+      if (ms > 200) return 'metric-warn';
+      return 'metric-good';
+    }
+
+    function renderAgents(agents) {
+      const tbody = document.getElementById('agents-table');
+      const entries = Object.entries(agents);
+
+      if (entries.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="6" style="text-align: center;">No agents found</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = entries.map(([name, a]) => {
+        const ramPct = a.ram ? Math.min(100, (a.ram / 512) * 100) : 0;
+        const cpuPct = a.cpu || 0;
+        const latPct = a.latency ? Math.min(100, (a.latency / 500) * 100) : 0;
+
+        return `
+          <tr id="agent-${name}">
+            <td>
+              <span class="agent-name">${name}</span><br>
+              <span class="agent-host">${a.host}:${a.port}</span>
+            </td>
+            <td><span class="status-badge status-${a.status}">${a.status.toUpperCase()}</span></td>
+            <td class="metric-cell ${getRamClass(a.ram)}">
+              ${formatRam(a.ram)}
+              <div class="chart-bar"><div class="chart-fill fill-ram" style="width: ${ramPct}%"></div></div>
+            </td>
+            <td class="metric-cell ${getCpuClass(a.cpu)}">
+              ${formatCpu(a.cpu)}
+              <div class="chart-bar"><div class="chart-fill fill-cpu" style="width: ${cpuPct}%"></div></div>
+            </td>
+            <td class="metric-cell ${getLatencyClass(a.latency)}">
+              ${formatLatency(a.latency)}
+              <div class="chart-bar"><div class="chart-fill fill-latency" style="width: ${latPct}%"></div></div>
+            </td>
+            <td style="font-size: 12px; color: #8b949e;">${formatDate(a.lastSeen)}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function updateSummary(data) {
+      document.getElementById('timestamp').textContent = new Date(data.timestamp).toLocaleString();
+      document.getElementById('stat-online').textContent = `${data.summary.ok}/${data.summary.total}`;
+      document.getElementById('stat-ram').textContent = formatRam(data.summary.avgRam);
+      document.getElementById('stat-cpu').textContent = `${data.summary.avgCpu}%`;
+      document.getElementById('stat-latency').textContent = `${data.summary.avgLatency}ms`;
+    }
+
+    async function refresh() {
+      try {
+        const response = await fetch('/api/status');
+        const data = await response.json();
+        agentsData = data.agents;
+        updateSummary(data);
+        renderAgents(agentsData);
+      } catch (error) {
+        console.error('Failed to fetch status:', error);
+      }
+    }
+
+    function refreshNow() {
+      refresh();
+    }
+
+    // Auto-refresh every 30 seconds
+    setInterval(refresh, 30000);
+
+    // Initial load
+    refresh();
+  </script>
+</body>
+</html>
