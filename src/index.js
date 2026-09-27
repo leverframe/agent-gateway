@@ -13,18 +13,22 @@ import config from './config.js';
 
 const gateway = new Gateway(config);
 
-// Graceful shutdown
-process.on('SIGINT', async () => {
-  console.log('SIGINT received, shutting down gracefully...');
+// Graceful shutdown: drains in-flight messages before exiting. A second
+// signal force-exits, so a stuck drain can never wedge a restart.
+let shuttingDown = false;
+async function shutdown(signal) {
+  if (shuttingDown) {
+    console.log(`${signal} repeated, forcing exit`);
+    process.exit(1);
+  }
+  shuttingDown = true;
+  console.log(`${signal} received, shutting down gracefully...`);
   await gateway.shutdown();
   process.exit(0);
-});
+}
 
-process.on('SIGTERM', async () => {
-  console.log('SIGTERM received, shutting down gracefully...');
-  await gateway.shutdown();
-  process.exit(0);
-});
+process.on('SIGINT', () => shutdown('SIGINT'));
+process.on('SIGTERM', () => shutdown('SIGTERM'));
 
 // Start the gateway
 await gateway.start();

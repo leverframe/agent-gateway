@@ -7,3 +7,19 @@ services:
       - .env
     network_mode: host
     restart: unless-stopped
+    # Give the gateway time to drain in-flight messages on stop before
+    # Docker sends SIGKILL (drain timeout is 10s by default).
+    stop_grace_period: 15s
+    # Persist the message journal across container recreation, or restart
+    # safety only survives plain restarts, not rebuilds.
+    volumes:
+      - gateway-data:/app/data
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+volumes:
+  gateway-data:

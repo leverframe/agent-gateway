@@ -6,9 +6,10 @@
 import { Client, GatewayIntentBits } from 'discord.js';
 
 export default class DiscordPlugin {
-  constructor(config, router) {
+  constructor(config, router, journal) {
     this.config = config;
     this.router = router;
+    this.journal = journal;
     this.client = new Client({
       intents: [
         GatewayIntentBits.Guilds,
@@ -42,38 +43,65 @@ export default class DiscordPlugin {
     this.client.on('messageCreate', async (message) => {
       console.log(`[Discord] MSG from ${message.author.username}: ${message.content}`);
 
-      // SIMPLE TEST: Just reply to every message
       if (message.author.bot) return;
 
-      try {
-        await message.reply(`👋 Gateway received: ${message.content}`);
-      } catch (e) {
-        console.error('Reply error:', e.message);
+      // Restart safety: journal the message before doing anything with it,
+      // so a gateway restart mid-turn is visible instead of silent, and a
+      // redelivered event (discord.js RESUME replays buffered events) is
+      // not processed twice.
+      const journalId = `discord:${message.channelId}:${message.id}`;
+      const { duplicate, resumed } = this.journal.begin(journalId, {
+        platform: 'discord',
+        username: message.author.username,
+        channel: message.channelId,
+        content: message.content.substring(0, 100),
+      });
+      if (duplicate) {
+        console.log(`[Discord] Skipping duplicate delivery of message ${message.id}`);
+        return;
+      }
+      if (resumed) {
+        console.log(`[Discord] Resuming message ${message.id} interrupted by a previous gateway run`);
       }
 
-      return; // Stop here for testing
+      try {
+        if (this.config.testMode) {
+          // SIMPLE TEST: Just reply to every message
+          await message.reply(`👋 Gateway received: ${message.content}`);
+        } else {
+          // Extract agent target from message
+          const target = this._parseTarget(message);
+          console.log(`[Discord] Target agent: ${target}`);
 
-      // Extract agent target from message
-      const target = this._parseTarget(message);
-
-      console.log(`[Discord] Target agent: ${target}`);
-
-      // Send to router
-      await this.router.routeMessage({
-        platform: 'discord',
-        source: {
-          guildId: message.guildId,
-          channelId: message.channelId,
-          userId: message.author.id,
-          username: message.author.username,
-          messageId: message.id,
-        },
-        target,
-        content: message.content,
-        reply: async (content) => {
-          await message.channel.send(content);
-        },
-      });
+          // Send to router
+          await this.router.routeMessage({
+            platform: 'discord',
+            source: {
+              guildId: message.guildId,
+              channelId: message.channelId,
+              userId: message.author.id,
+              username: message.author.username,
+              messageId: message.id,
+            },
+            target,
+            content: message.content,
+            reply: async (content) => {
+              await message.channel.send(content);
+            },
+          });
+        }
+        this.journal.finish(journalId, 'done');
+      } catch (e) {
+        console.error('Message handling error:', e.message);
+        this.journal.finish(journalId, 'error', { error: e.message });
+        // The user must never be left in silence — that is what makes a
+        // restart look like a lost message. Best-effort error reply.
+        try {
+          await message.reply('⚠️ Gateway error while handling your message — it was not delivered. Please resend.');
+        } catch {
+          // Channel may be gone; nothing more we can do.
+        }
+      }
     });
   }
 

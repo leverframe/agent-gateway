@@ -11,6 +11,8 @@ export default class Router {
     this.agents = new Map();
     this.messageCount = 0;
     this.lastMessage = null;
+    /** Promises for messages currently being routed, for drain-on-shutdown. */
+    this.inFlight = new Set();
 
     // Initialize agent clients
     for (const agentConfig of config.agents) {
@@ -20,6 +22,33 @@ export default class Router {
   }
 
   async routeMessage(message) {
+    const p = this._route(message);
+    this.inFlight.add(p);
+    // Detached cleanup: remove from the set when settled and keep the
+    // rejection "handled" from Node's perspective — the real caller awaits
+    // p inside its own try/catch.
+    p.finally(() => this.inFlight.delete(p)).catch(() => {});
+    return p;
+  }
+
+  /**
+   * Wait for in-flight messages to finish so a restart does not kill
+   * turns mid-flight. Returns the number still in flight when the
+   * timeout expired (0 = fully drained).
+   */
+  async drain(timeoutMs = 10000) {
+    const deadline = Date.now() + timeoutMs;
+    while (this.inFlight.size > 0 && Date.now() < deadline) {
+      console.log(`[Router] Draining ${this.inFlight.size} in-flight message(s)...`);
+      await Promise.race([
+        Promise.allSettled([...this.inFlight]),
+        new Promise((resolve) => setTimeout(resolve, 1000)),
+      ]);
+    }
+    return this.inFlight.size;
+  }
+
+  async _route(message) {
     this.messageCount++;
     this.lastMessage = {
       target: message.target,

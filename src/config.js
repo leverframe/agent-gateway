@@ -13,7 +13,17 @@ export default {
     token: process.env.DISCORD_BOT_TOKEN,
     clientId: process.env.DISCORD_CLIENT_ID,
     guildId: process.env.DISCORD_GUILD_ID,
+    // Test mode echoes every message back and skips agent routing (the
+    // pre-existing short-circuit behavior). Set DISCORD_TEST_MODE=0 to route.
+    testMode: process.env.DISCORD_TEST_MODE !== '0',
   },
+
+  // Restart safety
+  journalPath: process.env.JOURNAL_PATH || 'data/message-journal.jsonl',
+  drainTimeoutMs: parseInt(process.env.DRAIN_TIMEOUT_MS || '10000', 10),
+  // Optional webhook notified at boot when a previous run lost messages
+  // mid-turn. Supports Discord webhook URLs (JSON) and ntfy (plain body).
+  alertWebhookUrl: process.env.ALERT_WEBHOOK_URL || '',
 
   // Agents Fleet (ports are adapter ports: OpenClaw port + 1000)
   agents: [
