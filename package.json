@@ -11,7 +11,7 @@
     "heartbeat:dev": "node --watch src/heartbeat/server.js"
   },
   "dependencies": {
-    "discord.js": "^14.14.1",
+    "discord.js": "^14.27.0",
     "dotenv": "^16.6.1",
     "express": "^4.18.2",
     "node-cron": "^3.0.3"
