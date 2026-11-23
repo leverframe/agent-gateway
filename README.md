@@ -1,4 +1,10 @@
-# Agent Gateway
+<div align="center">
+  <img src="assets/header.png" width="1280" alt="Agent Gateway">
+  <br>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-BUSL--1.1-FFB000?style=flat-square&labelColor=111213" alt="License: BUSL-1.1"></a>
+</div>
+
+---
 
 Plugin-based gateway for routing platform messages (Discord, Slack, Telegram, API) to AI agents.
 
