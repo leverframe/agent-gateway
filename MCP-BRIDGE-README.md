@@ -16,6 +16,7 @@ The MCP Bridge enables OpenClaw agents (which are MCP **servers**) to consume ex
 
 ## Quick Links
 
+- [Code](./mcp-bridge/) — the runnable package (replaces the copy-paste server from the old deploy guide)
 - [Architecture](./MCP-BRIDGE-ARCHITECTURE.md) — How it works, data flow, protocol details
 - [API Documentation](./MCP-BRIDGE-API.md) — All endpoints, parameters, examples
 - [Deployment Guide](./MCP-BRIDGE-DEPLOY.md) — Setup, installation, configuration

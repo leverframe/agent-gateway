@@ -29,7 +29,7 @@ Any stdio MCP server works. Add an entry to `servers.json`:
 }
 ```
 
-The name becomes the URL prefix (`/myserver/...`). Env values of the form `$NAME` / `${NAME}` are read from the bridge's process env at spawn time; literals pass through.
+The name becomes the URL prefix (`/myserver/...`). Env values of the form `$NAME` / `${NAME}` are read from the bridge's process env at startup; literals pass through.
 
 Notes:
 - `npx` in `command` works as-is on Linux/Docker (the deployment target). On Windows, spawn needs the `.cmd` form (`npx.cmd`) or `shell: true` semantics — the bridge spawns without a shell, so prefer Linux for real use.
