@@ -32,7 +32,7 @@ Expected output:
 
 ```bash
 ssh user@<your-host>
-systemctl --user status mcp-http-wrapper
+systemctl --user status mcp-bridge
 ```
 
 **Solutions:**
@@ -41,7 +41,7 @@ systemctl --user status mcp-http-wrapper
 
    ```bash
    # Recreate service file
-   cat > ~/.config/systemd/user/mcp-http-wrapper.service << 'EOF'
+   cat > ~/.config/systemd/user/mcp-bridge.service << 'EOF'
    [Unit]
    Description=MCP HTTP Wrapper Service
    After=network.target
@@ -58,15 +58,15 @@ systemctl --user status mcp-http-wrapper
    EOF
 
    systemctl --user daemon-reload
-   systemctl --user enable mcp-http-wrapper
-   systemctl --user start mcp-http-wrapper
+   systemctl --user enable mcp-bridge
+   systemctl --user start mcp-bridge
    ```
 
 2. If service failed:
 
    ```bash
    # Check logs
-   journalctl --user -u mcp-http-wrapper -n 50
+   journalctl --user -u mcp-bridge -n 50
 
    # Check if port is in use
    ss -tlnp | grep 5555
@@ -75,7 +75,7 @@ systemctl --user status mcp-http-wrapper
    sudo lsof -ti:5555 | xargs kill -9
 
    # Restart service
-   systemctl --user restart mcp-http-wrapper
+   systemctl --user restart mcp-bridge
    ```
 
 3. If systemd linger not enabled:
@@ -94,7 +94,7 @@ systemctl --user status mcp-http-wrapper
 **Diagnosis:**
 
 ```bash
-journalctl --user -u mcp-http-wrapper -n 100 | grep -i error
+journalctl --user -u mcp-bridge -n 100 | grep -i error
 ```
 
 **Common causes:**
@@ -109,7 +109,7 @@ journalctl --user -u mcp-http-wrapper -n 100 | grep -i error
    sudo kill -9 $(sudo lsof -ti:5555)
 
    # Restart service
-   systemctl --user restart mcp-http-wrapper
+   systemctl --user restart mcp-bridge
    ```
 
 2. **Node.js not found:**
@@ -211,7 +211,7 @@ grep -E 'LINEAR_API_KEY|GITHUB_TOKEN' mcp-bridge/servers.json
    export LINEAR_API_KEY=<new-key>
    export GITHUB_TOKEN=<new-token>
    # (update servers.json too if the env-var names changed)
-   systemctl --user restart mcp-http-wrapper
+   systemctl --user restart mcp-bridge
    ```
 
 ### MCP protocol errors
@@ -484,7 +484,7 @@ ps aux | grep node | grep mcp-bridge
 2. Restart service periodically (cron):
    ```bash
    crontab -e
-   # Add: 0 3 * * * systemctl --user restart mcp-http-wrapper
+   # Add: 0 3 * * * systemctl --user restart mcp-bridge
    ```
 
 ### Slow response times
@@ -537,10 +537,10 @@ app.use((req, res, next) => {
 
 ```bash
 # Service status
-systemctl --user status mcp-http-wrapper
+systemctl --user status mcp-bridge
 
 # Recent logs
-journalctl --user -u mcp-http-wrapper -n 100
+journalctl --user -u mcp-bridge -n 100
 
 # Port binding
 ss -tlnp | grep 5555
@@ -565,10 +565,10 @@ curl -v http://localhost:5555/linear/tools 2>&1 | head -50
 cat > ~/diagnose-mcp-bridge.sh << 'EOF'
 #!/bin/bash
 echo "=== Service Status ==="
-systemctl --user status mcp-http-wrapper --no-pager
+systemctl --user status mcp-bridge --no-pager
 
 echo -e "\n=== Recent Logs ==="
-journalctl --user -u mcp-http-wrapper -n 20 --no-pager
+journalctl --user -u mcp-bridge -n 20 --no-pager
 
 echo -e "\n=== Port Binding ==="
 ss -tlnp | grep 5555
@@ -595,10 +595,10 @@ chmod +x ~/diagnose-mcp-bridge.sh
 
 ```bash
 # Stop service
-systemctl --user stop mcp-http-wrapper
+systemctl --user stop mcp-bridge
 
 # Kill any lingering processes
-pkill -f "mcp-http-wrapper"
+pkill -f "mcp-bridge"
 sudo lsof -ti:5555 | xargs -r kill -9
 
 # Reinstall dependencies (from the repo checkout)
@@ -607,10 +607,10 @@ rm -rf node_modules package-lock.json
 npm install
 
 # Restart service
-systemctl --user start mcp-http-wrapper
+systemctl --user start mcp-bridge
 
 # Verify
-systemctl --user status mcp-http-wrapper
+systemctl --user status mcp-bridge
 curl http://localhost:5555/health
 ```
 
@@ -622,5 +622,5 @@ tar xzf mcp-bridge-backup-YYYYMMDD.tar.gz -C /
 
 # Reload and restart
 systemctl --user daemon-reload
-systemctl --user restart mcp-http-wrapper
+systemctl --user restart mcp-bridge
 ```

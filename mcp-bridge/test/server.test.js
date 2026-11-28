@@ -110,9 +110,9 @@ test('Malformed JSON body returns 400 JSON, not an HTML stack page', async () =>
 
 test('Backend that dies before the call settles returns 502 from tools', async () => {
   // Deterministic stand-in for a hung backend: FAKE_MCP_CRASH_AFTER_INIT=1
-  // makes the fake die right after initialize, so the client settles via its
-  // close-fallback ('No response to call') instead of the 8s timeout — the
-  // same error branch through the tools route, without a slow test.
+  // pins the 502 error path deterministically (close-fallback reject; same
+  // branch the 8s timeout resolves through) through the tools route, without
+  // a slow test.
   const app2 = createApp({
     fake: { command: 'node', args: [FAKE], env: { FAKE_MCP_CRASH_AFTER_INIT: '1' } },
   });

@@ -168,7 +168,7 @@ agent-gateway/
 └── package.json
 
 ~/.config/systemd/user/
-└── mcp-http-wrapper.service          # Systemd service
+└── mcp-bridge.service          # Systemd service
 
 ~/.openclaw-<agent-name>/skills/mcp-tools/
 └── SKILL.md                          # OpenClaw skill definition
@@ -181,19 +181,19 @@ agent-gateway/
 ssh user@<your-host>
 
 # Check status
-systemctl --user status mcp-http-wrapper
+systemctl --user status mcp-bridge
 
 # Restart service
-systemctl --user restart mcp-http-wrapper
+systemctl --user restart mcp-bridge
 
 # View logs
-journalctl --user -u mcp-http-wrapper -f
+journalctl --user -u mcp-bridge -f
 
 # Enable at boot
-systemctl --user enable mcp-http-wrapper
+systemctl --user enable mcp-bridge
 
 # Disable
-systemctl --user disable mcp-http-wrapper
+systemctl --user disable mcp-bridge
 ```
 
 ## API Endpoints
@@ -285,7 +285,7 @@ To add a new MCP server:
 
 1. Get API credentials
 2. Add an entry to `mcp-bridge/servers.json` (see "Adding a server" in [mcp-bridge/README.md](./mcp-bridge/README.md)) — endpoints are exposed automatically
-3. Restart service: `systemctl --user restart mcp-http-wrapper`
+3. Restart service: `systemctl --user restart mcp-bridge`
 
 See [Deployment Guide](./MCP-BRIDGE-DEPLOY.md) for detailed instructions.
 
@@ -304,7 +304,7 @@ For issues or questions:
 
 1. Check [Troubleshooting](./MCP-BRIDGE-TROUBLESHOOTING.md)
 2. Run diagnostic: `~/diagnose-mcp-bridge.sh` (on the bridge host)
-3. Check logs: `journalctl --user -u mcp-http-wrapper -n 100`
+3. Check logs: `journalctl --user -u mcp-bridge -n 100`
 
 ## Related Projects
 

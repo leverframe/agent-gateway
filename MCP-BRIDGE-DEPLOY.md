@@ -82,7 +82,7 @@ Expected output:
 
 ## Step 6: Create Systemd Service
 
-Create `~/.config/systemd/user/mcp-http-wrapper.service`:
+Create `~/.config/systemd/user/mcp-bridge.service`:
 
 ```ini
 [Unit]
@@ -109,16 +109,16 @@ WantedBy=default.target
 systemctl --user daemon-reload
 
 # Enable service (start on boot)
-systemctl --user enable mcp-http-wrapper
+systemctl --user enable mcp-bridge
 
 # Start service
-systemctl --user start mcp-http-wrapper
+systemctl --user start mcp-bridge
 
 # Check status
-systemctl --user status mcp-http-wrapper
+systemctl --user status mcp-bridge
 
 # View logs
-journalctl --user -u mcp-http-wrapper -f
+journalctl --user -u mcp-bridge -f
 ```
 
 ## Step 8: Configure Firewall (if needed)
@@ -297,7 +297,7 @@ To add a new MCP server (e.g., Slack):
 
 3. Restart service:
    ```bash
-   systemctl --user restart mcp-http-wrapper
+   systemctl --user restart mcp-bridge
    ```
 
 The bridge exposes `GET /slack/tools`, `POST /slack/call`, and
@@ -320,7 +320,7 @@ npm update -g @hatcloud/linear-mcp
 npm update -g github-mcp
 
 # Restart service
-systemctl --user restart mcp-http-wrapper
+systemctl --user restart mcp-bridge
 ```
 
 ### Rotating API Keys
@@ -329,20 +329,20 @@ systemctl --user restart mcp-http-wrapper
 2. Update `servers.json` (or re-export the env vars it references)
 3. Restart service:
    ```bash
-   systemctl --user restart mcp-http-wrapper
+   systemctl --user restart mcp-bridge
    ```
 
 ### Monitoring
 
 ```bash
 # Check service status
-systemctl --user status mcp-http-wrapper
+systemctl --user status mcp-bridge
 
 # View recent logs
-journalctl --user -u mcp-http-wrapper -n 50
+journalctl --user -u mcp-bridge -n 50
 
 # Follow logs
-journalctl --user -u mcp-http-wrapper -f
+journalctl --user -u mcp-bridge -f
 
 # Check port binding
 ss -tlnp | grep 5555
@@ -353,12 +353,12 @@ ss -tlnp | grep 5555
 Backup these files:
 
 - `~/agent-gateway/mcp-bridge/` (the bridge package, incl. your `servers.json`)
-- `~/.config/systemd/user/mcp-http-wrapper.service`
+- `~/.config/systemd/user/mcp-bridge.service`
 - `~/.openclaw-<agent-name>/skills/mcp-tools/`
 
 ```bash
 tar czf mcp-bridge-backup-$(date +%Y%m%d).tar.gz \
   ~/agent-gateway/mcp-bridge \
-  ~/.config/systemd/user/mcp-http-wrapper.service \
+  ~/.config/systemd/user/mcp-bridge.service \
   ~/.openclaw-*/skills/mcp-tools/
 ```

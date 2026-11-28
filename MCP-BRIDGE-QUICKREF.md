@@ -86,13 +86,13 @@ curl ... | jq '.result.content[0].text | fromjson | length'
 ssh user@<your-host>
 
 # Check status
-systemctl --user status mcp-http-wrapper
+systemctl --user status mcp-bridge
 
 # Restart
-systemctl --user restart mcp-http-wrapper
+systemctl --user restart mcp-bridge
 
 # View logs
-journalctl --user -u mcp-http-wrapper -f
+journalctl --user -u mcp-bridge -f
 ```
 
 ## Common Filters (list_issues)
@@ -134,10 +134,10 @@ curl http://localhost:5555/health && \
   curl http://localhost:5555/linear/tools | jq '.result.tools | length'
 
 # If 0 tools returned, restart service
-ssh user@<your-host> "systemctl --user restart mcp-http-wrapper"
+ssh user@<your-host> "systemctl --user restart mcp-bridge"
 
 # If connection refused, check service
-ssh user@<your-host> "systemctl --user status mcp-http-wrapper"
+ssh user@<your-host> "systemctl --user status mcp-bridge"
 ```
 
 ## File Locations
@@ -145,7 +145,7 @@ ssh user@<your-host> "systemctl --user status mcp-http-wrapper"
 | File    | Path                                                 |
 | ------- | ---------------------------------------------------- |
 | Code    | `agent-gateway/mcp-bridge/` (run with `npm start`)   |
-| Service | `~/.config/systemd/user/mcp-http-wrapper.service`    |
+| Service | `~/.config/systemd/user/mcp-bridge.service`          |
 | Skill   | `~/.openclaw-<agent-name>/skills/mcp-tools/SKILL.md` |
 | Config  | `~/.openclaw-<agent-name>/openclaw.json`             |
 
