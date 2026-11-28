@@ -1,9 +1,13 @@
+> **Note (2026-11-28):** Fleet identifiers (hostnames, tailnet IPs, agent maps) are
+> redacted per fleet repo policy — live topology lives in the vault (`30_AGENT_OPS/`).
+> Several hosts referenced here were decommissioned after this doc was written.
+
 # MCP Bridge — API Documentation
 
 ## Base URL
 
 ```
-http://100.115.150.19:5555
+http://<bridge-host-ip>:5555
 ```
 
 ## Authentication
@@ -44,6 +48,7 @@ GET /health
 ```
 
 **Response:**
+
 ```json
 {
   "status": "ok",
@@ -62,6 +67,7 @@ GET /linear/teams
 ```
 
 **Response:**
+
 ```json
 {
   "result": {
@@ -78,8 +84,9 @@ GET /linear/teams
 ```
 
 **cURL:**
+
 ```bash
-curl http://100.115.150.19:5555/linear/teams | jq '.result.tools[].name'
+curl http://<bridge-host-ip>:5555/linear/teams | jq '.result.tools[].name'
 ```
 
 #### Call Linear Tool (Generic)
@@ -167,13 +174,16 @@ Content-Type: application/json
 | sub_issues | boolean | No | Include sub-issues (default: false) |
 
 **Response:**
+
 ```json
 {
   "result": {
-    "content": [{
-      "type": "text",
-      "text": "{\"id\":\"...\",\"title\":\"...\",\"state\":{...}}"
-    }]
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"id\":\"...\",\"title\":\"...\",\"state\":{...}}"
+      }
+    ]
   }
 }
 ```
@@ -376,12 +386,13 @@ Content-Type: application/json
 
 ## Error Codes
 
-| HTTP Status | Meaning |
-|-------------|---------|
-| 200 | Success |
-| 500 | MCP server error or timeout |
+| HTTP Status | Meaning                     |
+| ----------- | --------------------------- |
+| 200         | Success                     |
+| 500         | MCP server error or timeout |
 
 **Error Response:**
+
 ```json
 {
   "error": "Error message here"
@@ -393,7 +404,7 @@ Content-Type: application/json
 ### Search Linear for infrastructure issues
 
 ```bash
-curl -X POST http://100.115.150.19:5555/linear/search_issues \
+curl -X POST http://<bridge-host-ip>:5555/linear/search_issues \
   -H 'Content-Type: application/json' \
   -d '{"query": "infra", "limit": 5}' | \
   jq '.result.content[0].text | fromjson'
@@ -402,7 +413,7 @@ curl -X POST http://100.115.150.19:5555/linear/search_issues \
 ### Create a Linear issue
 
 ```bash
-curl -X POST http://100.115.150.19:5555/linear/create_issue \
+curl -X POST http://<bridge-host-ip>:5555/linear/create_issue \
   -H 'Content-Type: application/json' \
   -d '{
     "title": "Test issue from API",
@@ -415,7 +426,7 @@ curl -X POST http://100.115.150.19:5555/linear/create_issue \
 ### List all Linear tools
 
 ```bash
-curl http://100.115.150.19:5555/linear/teams | \
+curl http://<bridge-host-ip>:5555/linear/teams | \
   jq '.result.tools[] | {name, description}'
 ```
 
@@ -441,11 +452,14 @@ curl ... | jq '.result.content[0].text | fromjson | .[]'
 ### Using JavaScript
 
 ```javascript
-const response = await fetch('http://100.115.150.19:5555/linear/list_issues', {
-  method: 'POST',
-  headers: { 'Content-Type': 'application/json' },
-  body: JSON.stringify({ limit: 10 })
-});
+const response = await fetch(
+  "http://<bridge-host-ip>:5555/linear/list_issues",
+  {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ limit: 10 }),
+  },
+);
 const data = await response.json();
 const issues = JSON.parse(data.result.content[0].text);
 console.log(issues);
@@ -457,7 +471,7 @@ console.log(issues);
 import requests
 
 response = requests.post(
-    'http://100.115.150.19:5555/linear/list_issues',
+    'http://<bridge-host-ip>:5555/linear/list_issues',
     json={'limit': 10}
 )
 data = response.json()

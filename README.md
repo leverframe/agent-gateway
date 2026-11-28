@@ -1,3 +1,7 @@
+> **Note (2026-11-28):** Fleet identifiers (hostnames, tailnet IPs, agent maps) are
+> redacted per fleet repo policy — live topology lives in the vault (`30_AGENT_OPS/`).
+> Several hosts referenced here were decommissioned after this doc was written.
+
 <div align="center">
   <img src="https://github.com/leverframe/agent-gateway/raw/master/assets/header.png" width="1280" alt="Agent Gateway">
   <br>
@@ -11,31 +15,36 @@ Plugin-based gateway for routing platform messages (Discord, Slack, Telegram, AP
 ## Projects
 
 ### 1. Agent Gateway (Main)
+
 Plugin-based message routing system for AI agents.
 
 ### 2. MCP Bridge 🆕
+
 HTTP-to-stdio bridge that enables OpenClaw agents to consume external MCP tools (Linear, GitHub).
 
 **Documentation:**
+
 - [MCP Bridge README](./MCP-BRIDGE-README.md) — Overview
 - [Architecture](./MCP-BRIDGE-ARCHITECTURE.md) — How it works
 - [API Reference](./MCP-BRIDGE-API.md) — All endpoints
 - [Deployment Guide](./MCP-BRIDGE-DEPLOY.md) — Setup instructions
 - [Troubleshooting](./MCP-BRIDGE-TROUBLESHOOTING.md) — Common issues
 
-**Status:** ✅ Production (userve2:5555)
+**Status:** ✅ Production (<bridge-host>:5555)
 
 ---
 
 ## Agent Gateway Quick Start
 
 **For heartbeat monitoring only** (recommended first step):
+
 ```bash
 npm run heartbeat
 # Dashboard: http://localhost:3001
 ```
 
 **Full gateway with routing:**
+
 ```bash
 npm start
 ```
@@ -55,8 +64,8 @@ Tailscale Network
 │   └── API Plugin ──────┘
 │
 └── Agent Fleet (OpenClaw)
-    ├── Angela  (100.115.150.19:18790)
-    ├── Cameron (100.115.150.19:18793)
+    ├── <agent>  (<bridge-host-ip>:18790)
+    ├── <agent> (<bridge-host-ip>:18793)
     └── ... (15 agents total)
 ```
 
@@ -65,6 +74,7 @@ Tailscale Network
 The heartbeat collector provides real-time fleet monitoring with enhanced metrics:
 
 ### Features
+
 - **RAM Usage** per agent (MB)
 - **CPU Usage** per agent (%)
 - **Response Time** (latency in ms)
@@ -74,11 +84,13 @@ The heartbeat collector provides real-time fleet monitoring with enhanced metric
 - **Discord alerts** on status changes or resource warnings
 
 ### Access Points
+
 - **Dashboard** at `http://localhost:3001` (auto-refreshes every 30s)
 - **Standalone Dashboard** at `http://localhost:3001/dashboard`
 - **JSON API** at `http://localhost:3001/api/status`
 
 **Configuration:**
+
 ```bash
 # .env
 HEARTBEAT_PORT=3001
@@ -86,19 +98,22 @@ WEBHOOK_URL=https://discord.com/api/webhooks/...  # Optional Discord alerts
 ```
 
 ### Metrics Collected
-| Metric | Source | Thresholds |
-|--------|--------|------------|
-| Status | `/health` endpoint ok flag | ok, degraded, down |
-| RAM | `memory_used_mb` or `ram` from response | Green: <350MB, Warn: 350-450MB, Crit: >450MB |
-| CPU | `cpu_percent` or `cpu` from response | Green: <60%, Warn: 60-80%, Crit: >80% |
-| Latency | Measured ping time | Green: <200ms, Warn: 200-500ms, Crit: >500ms |
+
+| Metric  | Source                                  | Thresholds                                   |
+| ------- | --------------------------------------- | -------------------------------------------- |
+| Status  | `/health` endpoint ok flag              | ok, degraded, down                           |
+| RAM     | `memory_used_mb` or `ram` from response | Green: <350MB, Warn: 350-450MB, Crit: >450MB |
+| CPU     | `cpu_percent` or `cpu` from response    | Green: <60%, Warn: 60-80%, Crit: >80%        |
+| Latency | Measured ping time                      | Green: <200ms, Warn: 200-500ms, Crit: >500ms |
 
 **Status codes:**
+
 - 🟢 `ok` — Agent responding normally
 - 🟡 `degraded` — Agent responding but with issues
 - 🔴 `down` — Agent not responding
 
 ### API Response Format
+
 ```json
 {
   "timestamp": "2026-05-13T12:00:00.000Z",
@@ -112,9 +127,9 @@ WEBHOOK_URL=https://discord.com/api/webhooks/...  # Optional Discord alerts
     "avgLatency": 45
   },
   "agents": {
-    "Angela": {
-      "name": "Angela",
-      "host": "100.115.150.19",
+    "<agent>": {
+      "name": "<agent>",
+      "host": "<bridge-host-ip>",
       "port": 18789,
       "status": "ok",
       "ram": 298,
@@ -148,8 +163,8 @@ docker-compose up -d
 
 ## Routing Format (when full gateway is running)
 
-- `@peggy hello` → Routes to Peggy agent
-- `hello` → Routes to default agent (Peggy)
+- `@<agent> hello` → Routes to <agent> agent
+- `hello` → Routes to default agent (<agent>)
 
 ## Agent API
 
