@@ -7,12 +7,12 @@ turn. Please send that last request again.").
 
 ## Failure-mode matrix
 
-| Layer | On restart | Recovery |
-|---|---|---|
-| **This gateway** (node process / container) | In-flight turn killed; message used to be **silently lost** (Discord does not redeliver MESSAGE_CREATE for the offline window) | ✅ Now: journal + drain + dedup (below) |
-| **MCP Bridge** (:5555) | In-flight `tools/call` gets connection reset; bridge is per-request stateless (fresh npx child each call) so nothing else to lose | ⚠️ Caller must retry manually; retried creates (`create_issue`, `create_comment`, `github add`) can **duplicate side effects** — no idempotency keys |
+| Layer                                                                      | On restart                                                                                                                                      | Recovery                                                                                                                                                             |
+| -------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **This gateway** (node process / container)                                | In-flight turn killed; message used to be **silently lost** (Discord does not redeliver MESSAGE_CREATE for the offline window)                  | ✅ Now: journal + drain + dedup (below)                                                                                                                              |
+| **MCP Bridge** (:5555)                                                     | In-flight `tools/call` gets connection reset; bridge is per-request stateless (fresh npx child each call) so nothing else to lose               | ⚠️ Caller must retry manually; retried creates (`create_issue`, `create_comment`, `github add`) can **duplicate side effects** — no idempotency keys                 |
 | **OpenClaw agent gateway** (`hermes gateway restart` / `killall openclaw`) | In-flight LLM turn killed mid-stream; session transcript persists, but there is **no mid-turn resume** — partial tool calls are not compensated | ⚠️ By design: the agent's "please resend" message is the correct pattern. Before resending a request that had tool side effects, check whether they already happened |
-| **Task orchestrator backend** (the fleet's task queue service) | Stateless MCP server; `in_progress` tasks keep their stored lease | ✅ Lease + Sweeper return them to `active` within ≤ lease (900s) + sweep tick (60s); reaping is free (no fail-budget burn) |
+| **Task orchestrator backend** (the fleet's task queue service)             | Stateless MCP server; `in_progress` tasks keep their stored lease                                                                               | ✅ Lease + Sweeper return them to `active` within ≤ lease (900s) + sweep tick (60s); reaping is free (no fail-budget burn)                                           |
 
 ## Safeguards implemented here
 
@@ -27,7 +27,7 @@ turn. Please send that last request again.").
    - **No double-processing**: a redelivered event (discord.js RESUME
      replays buffered events after a reconnect) is recognized as a
      duplicate and skipped. A replayed message that was still `pending`
-     is *re-processed* rather than dropped — it never completed, so
+     is _re-processed_ rather than dropped — it never completed, so
      losing it would be worse.
    - Journal is compacted at boot: terminal entries older than 7 days
      are dropped, pending entries always kept.
