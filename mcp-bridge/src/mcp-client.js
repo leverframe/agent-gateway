@@ -79,6 +79,10 @@ export async function callMCPServer(serverConfig, method, params = {}) {
     }
   });
 
+  proc.stdin.on('error', () => {
+    // Backend died before/during handshake — the close/error handlers settle the call.
+  });
+
   proc.on('error', (err) => {
     // Spawn failure (ENOENT etc.). On Windows no 'close' fires for these, so
     // settle here — same semantics as close — instead of waiting out the

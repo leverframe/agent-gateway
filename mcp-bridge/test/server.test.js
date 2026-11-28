@@ -71,3 +71,33 @@ test('Tool failure returns 502 with the JSON-RPC error', async () => {
   const body = await res.json();
   assert.equal(body.error.message, 'fake failure');
 });
+
+test('Malformed JSON body returns 400 JSON, not an HTML stack page', async () => {
+  const res = await fetch(`${base}/fake/call`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: '{oops',
+  });
+  assert.equal(res.status, 400);
+  assert.match(res.headers.get('content-type'), /^application\/json/);
+  const body = await res.json();
+  assert.ok(body.error);
+});
+
+test('Backend that dies before the call settles returns 502 from tools', async () => {
+  // Deterministic stand-in for a hung backend: FAKE_MCP_CRASH_AFTER_INIT=1
+  // makes the fake die right after initialize, so the client settles via its
+  // close-fallback ('No response to call') instead of the 8s timeout — the
+  // same error branch through the tools route, without a slow test.
+  const app2 = createApp({
+    fake: { command: 'node', args: [FAKE], env: { FAKE_MCP_CRASH_AFTER_INIT: '1' } },
+  });
+  const server2 = app2.listen(0);
+  after(() => server2.close());
+  const base2 = `http://127.0.0.1:${server2.address().port}`;
+
+  const res = await fetch(`${base2}/fake/tools`);
+  assert.equal(res.status, 502);
+  const body = await res.json();
+  assert.ok(body.error);
+});

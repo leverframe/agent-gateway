@@ -41,7 +41,11 @@ export function createApp(servers = loadServerConfig()) {
 
   app.get('/:server/tools', async (req, res) => {
     try {
-      res.json(await callMCPServer(req.mcpServer, 'tools/list'));
+      const result = await callMCPServer(req.mcpServer, 'tools/list');
+      // callMCPServer resolves { error: 'timeout' } on a hung backend —
+      // same mapping as the `call` helper, never a 200 with an error payload.
+      if (result.error) return res.status(502).json(result);
+      return res.json(result);
     } catch (err) {
       res.status(502).json({ error: err.message });
     }
@@ -49,6 +53,11 @@ export function createApp(servers = loadServerConfig()) {
 
   app.post('/:server/call', (req, res) => call(req, res, req.body.tool, req.body.args || {}));
   app.post('/:server/:tool', (req, res) => call(req, res, req.params.tool, req.body || {}));
+
+  // JSON parse/size errors and unexpected failures — JSON, never HTML/stacks.
+  app.use((err, req, res, next) => {
+    res.status(err.status || 500).json({ error: err.message });
+  });
 
   return app;
 }
