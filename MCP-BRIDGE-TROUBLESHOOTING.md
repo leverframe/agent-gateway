@@ -44,8 +44,8 @@ systemctl --user status mcp-http-wrapper
 
    [Service]
    Type=simple
-   WorkingDirectory=%h/mcp-http-wrapper
-   ExecStart=/usr/bin/node %h/mcp-http-wrapper/server.js
+   WorkingDirectory=%h/agent-gateway/mcp-bridge
+   ExecStart=/usr/bin/node %h/agent-gateway/mcp-bridge/src/server.js
    Restart=always
    RestartSec=5
 

@@ -90,8 +90,8 @@ After=network.target
 
 [Service]
 Type=simple
-WorkingDirectory=%h/mcp-http-wrapper
-ExecStart=/usr/bin/node %h/mcp-http-wrapper/server.js
+WorkingDirectory=%h/agent-gateway/mcp-bridge
+ExecStart=/usr/bin/node %h/agent-gateway/mcp-bridge/src/server.js
 Restart=always
 RestartSec=5
 StandardOutput=journal
@@ -340,13 +340,13 @@ ss -tlnp | grep 5555
 ### Backup
 
 Backup these files:
-- `~/mcp-http-wrapper/server.js`
+- `~/agent-gateway/mcp-bridge/` (the bridge package, incl. your `servers.json`)
 - `~/.config/systemd/user/mcp-http-wrapper.service`
 - `~/.openclaw-<agent-name>/skills/mcp-tools/`
 
 ```bash
 tar czf mcp-bridge-backup-$(date +%Y%m%d).tar.gz \
-  ~/mcp-http-wrapper \
+  ~/agent-gateway/mcp-bridge \
   ~/.config/systemd/user/mcp-http-wrapper.service \
   ~/.openclaw-*/skills/mcp-tools/
 ```
