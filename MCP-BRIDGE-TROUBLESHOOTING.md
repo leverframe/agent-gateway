@@ -4,9 +4,9 @@
 
 ```bash
 # Run full diagnostic
-curl http://100.115.150.19:5555/health && \
-  curl http://100.115.150.19:5555/linear/teams | jq '.result.tools | length' && \
-  curl http://100.115.150.19:5555/github/tools | jq '.result.tools | length'
+curl http://localhost:5555/health && \
+  curl http://localhost:5555/linear/teams | jq '.result.tools | length' && \
+  curl http://localhost:5555/github/tools | jq '.result.tools | length'
 ```
 
 Expected output:
@@ -28,7 +28,7 @@ Expected output:
 
 **Diagnosis:**
 ```bash
-ssh newell@100.115.150.19
+ssh user@<your-host>
 systemctl --user status mcp-http-wrapper
 ```
 
@@ -76,7 +76,7 @@ systemctl --user status mcp-http-wrapper
 3. If systemd linger not enabled:
    ```bash
    # Enable linger (service survives logout)
-   sudo loginctl enable-linger newell
+   sudo loginctl enable-linger $USER
    ```
 
 ### Service crash loops
@@ -265,16 +265,16 @@ sudo ufw status
 
 2. Configure firewall:
    ```bash
-   # Allow from Tailscale network
-   sudo ufw allow from 100.0.0.0/8 to any port 5555
+   # Allow from your trusted/private network (adjust the CIDR to your network)
+   sudo ufw allow from <trusted-cidr> to any port 5555
 
    # Or allow all
    sudo ufw allow 5555
    ```
 
-3. Check Tailscale:
+3. If running on an overlay/VPN network (e.g., Tailscale), verify the tunnel is up:
    ```bash
-   # Verify Tailscale is running
+   # Verify the overlay network is running (example: Tailscale)
    tailscale status
 
    # Check IP
@@ -290,7 +290,7 @@ sudo ufw status
 **Diagnosis:**
 ```bash
 # Time the request
-time curl http://100.115.150.19:5555/linear/teams
+time curl http://localhost:5555/linear/teams
 
 # Check system resources
 top
@@ -306,7 +306,7 @@ top
 
 2. Check network latency:
    ```bash
-   ping 100.115.150.19
+   ping <your-host>
    ```
 
 3. Check for high CPU/memory:
@@ -327,23 +327,23 @@ top
 **Diagnosis:**
 ```bash
 # Check skill exists
-ls -la ~/.openclaw-angela/skills/mcp-tools/
+ls -la ~/.openclaw-<agent-name>/skills/mcp-tools/
 
 # Check skill is enabled
-grep -A5 mcp-tools ~/.openclaw-angela/openclaw.json
+grep -A5 mcp-tools ~/.openclaw-<agent-name>/openclaw.json
 ```
 
 **Solutions:**
 
 1. Create skill if missing:
    ```bash
-   mkdir -p ~/.openclaw-angela/skills/mcp-tools
+   mkdir -p ~/.openclaw-<agent-name>/skills/mcp-tools
    # Create SKILL.md (see deployment guide)
    ```
 
 2. Enable in config:
    ```bash
-   vim ~/.openclaw-angela/openclaw.json
+   vim ~/.openclaw-<agent-name>/openclaw.json
    # Add: "mcp-tools": {"enabled": true}
    ```
 
@@ -364,7 +364,7 @@ grep -A5 mcp-tools ~/.openclaw-angela/openclaw.json
 which curl
 
 # Test from agent's environment
-curl http://100.115.150.19:5555/health
+curl http://localhost:5555/health
 ```
 
 **Solutions:**
@@ -390,12 +390,12 @@ curl http://100.115.150.19:5555/health
 **Diagnosis:**
 ```bash
 # Raw response
-curl -X POST http://100.115.150.19:5555/linear/list_issues \
+curl -X POST http://localhost:5555/linear/list_issues \
   -H 'Content-Type: application/json' \
   -d '{}'
 
 # With response inspection
-curl -X POST http://100.115.150.19:5555/linear/list_issues \
+curl -X POST http://localhost:5555/linear/list_issues \
   -H 'Content-Type: application/json' \
   -d '{}' -v
 ```
@@ -452,7 +452,7 @@ ps aux | grep node | grep mcp-http-wrapper
 **Diagnosis:**
 ```bash
 # Measure response time
-time curl -X POST http://100.115.150.19:5555/linear/list_issues \
+time curl -X POST http://localhost:5555/linear/list_issues \
   -H 'Content-Type: application/json' -d '{}'
 ```
 

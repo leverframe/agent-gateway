@@ -6,154 +6,147 @@
 
 ---
 
-Plugin-based gateway for routing platform messages (Discord, Slack, Telegram, API) to AI agents.
+Infrastructure for running a fleet of AI agents. Two components:
 
-## Projects
+1. **MCP Bridge** — lets agent platforms that only expose tools (MCP *servers*) also *consume* external MCP tools (Linear, GitHub, anything with a stdio server) through a plain HTTP API. Run it anywhere: localhost, a VPS, a container.
+2. **Agent Gateway** — plugin-based gateway that routes platform messages (Discord today; Slack/Telegram/API planned) to a fleet of HTTP-addressable agents, plus a heartbeat monitor that watches fleet health and alerts when agents degrade.
 
-### 1. Agent Gateway (Main)
-Plugin-based message routing system for AI agents.
-
-### 2. MCP Bridge 🆕
-HTTP-to-stdio bridge that enables OpenClaw agents to consume external MCP tools (Linear, GitHub).
-
-**Documentation:**
-- [MCP Bridge README](./MCP-BRIDGE-README.md) — Overview
-- [Architecture](./MCP-BRIDGE-ARCHITECTURE.md) — How it works
-- [API Reference](./MCP-BRIDGE-API.md) — All endpoints
-- [Deployment Guide](./MCP-BRIDGE-DEPLOY.md) — Setup instructions
-- [Troubleshooting](./MCP-BRIDGE-TROUBLESHOOTING.md) — Common issues
-
-**Status:** ✅ Production (userve2:5555)
+No VPN required — every component binds wherever you point it and talks plain HTTP.
 
 ---
 
-## Agent Gateway Quick Start
+## MCP Bridge
 
-**For heartbeat monitoring only** (recommended first step):
+Agent platforms like OpenClaw are MCP **servers** (they expose tools) but not MCP **clients** (they can't consume tools). The bridge wraps any stdio MCP server and exposes its tools as ordinary REST endpoints:
+
+```
+HTTP POST /linear/search_issues ──► stdio JSON-RPC ──► Linear MCP server
+```
+
+- [README](./MCP-BRIDGE-README.md) — overview, tool catalog, examples
+- [Architecture](./MCP-BRIDGE-ARCHITECTURE.md) — data flow, protocol details
+- [API Reference](./MCP-BRIDGE-API.md) — all endpoints
+- [Deployment Guide](./MCP-BRIDGE-DEPLOY.md) — setup from scratch on any Linux box
+- [Troubleshooting](./MCP-BRIDGE-TROUBLESHOOTING.md) — common issues
+- [Quick Reference](./MCP-BRIDGE-QUICKREF.md) — cheat sheet
+
+**Status:** reference implementation + full deployment docs. Ran in production from 2026-05-13; the previous host was retired — redeploy with the deployment guide (everything needed lives in these docs).
+
+### 30-second taste
+
+Once deployed on a host (default port 5555):
+
 ```bash
-npm run heartbeat
-# Dashboard: http://localhost:3001
+curl http://localhost:5555/health
+
+curl -X POST http://localhost:5555/linear/search_issues \
+  -H 'Content-Type: application/json' \
+  -d '{"query": "test", "limit": 5}'
 ```
 
-**Full gateway with routing:**
+---
+
+## Agent Gateway
+
+### Components
+
+| Component | Command | What it does |
+|-----------|---------|--------------|
+| **Gateway** | `npm start` | Discord bot listener, router, and message journal forwarding messages to agent HTTP adapters, with graceful shutdown/drain |
+| **Heartbeat monitor** | `npm run heartbeat` | Polls every agent's `/health` every 30s; dashboard + JSON API on port 3001; Discord alerts on status/resource changes |
+
+### Quick Start
+
 ```bash
-npm start
+npm install
+cp .env.example .env   # fill in DISCORD_BOT_TOKEN etc.
+
+npm run heartbeat      # live immediately — dashboard at http://localhost:3001
 ```
 
-## Architecture
+The heartbeat dashboard renders right away and fills in as you add agents. To wire up a fleet, copy the examples and point them at any HTTP hosts — localhost, LAN IPs, containers, whatever your network looks like:
+
+```bash
+cp agents.example.json agents.json                 # gateway routing targets
+cp heartbeat-agents.example.json heartbeat-agents.json   # heartbeat /health targets
+```
+
+Each entry is `{ "name", "host", "port" }`. Alternatively set them inline via `AGENTS_JSON` / `HEARTBEAT_AGENTS_JSON` (the Docker-friendly path). The agent a message goes to when there's no `@mention` is `DEFAULT_AGENT` (defaults to the first configured agent).
+
+Then the full gateway:
+
+```bash
+npm start              # Discord routing on port 3000 (DISCORD_TEST_MODE=1 echo by default; set 0 to route)
+npm run dev            # gateway with node --watch
+```
+
+Agent adapters expose `GET /health` and `POST /process` (JSON body: platform, source, content). Deploy adapters fleet-wide with:
+
+```bash
+bash scripts/deploy-adapters.sh    # install/start adapters on all machines
+bash scripts/deploy-heartbeat.sh   # deploy heartbeat service
+```
+
+### Architecture
 
 ```
-Tailscale Network
-│
 ├── Heartbeat Collector (3001)
 │   └── Pings all agents every 30s → Dashboard + Discord alerts
 │
-├── Gateway (3000) - optional, for message routing
-│   ├── Discord Plugin ──┐
-│   ├── Slack Plugin ────┤
-│   ├── Telegram Plugin ─┼──> Router ──> Agent Fleet (HTTP)
-│   └── API Plugin ──────┘
+├── Gateway (3000)
+│   └── Discord Plugin ──> Router ──> Agent Fleet (HTTP adapters)
 │
-└── Agent Fleet (OpenClaw)
-    ├── Angela  (100.115.150.19:18790)
-    ├── Cameron (100.115.150.19:18793)
-    └── ... (15 agents total)
+└── Agent Fleet (anywhere HTTP can reach)
+    ├── agent-a  (host:port from agents.json)
+    ├── agent-b  (host:port from agents.json)
+    └── ...
 ```
 
-## Heartbeat Monitoring
+### Heartbeat Monitoring
 
-The heartbeat collector provides real-time fleet monitoring with enhanced metrics:
-
-### Features
-- **RAM Usage** per agent (MB)
-- **CPU Usage** per agent (%)
-- **Response Time** (latency in ms)
-- **Status History** (last 10 data points)
-- **Visual Dashboard** with progress bars
-- **JSON API** for integrations
-- **Discord alerts** on status changes or resource warnings
-
-### Access Points
-- **Dashboard** at `http://localhost:3001` (auto-refreshes every 30s)
-- **Standalone Dashboard** at `http://localhost:3001/dashboard`
+- **Dashboard** at `http://localhost:3001` (auto-refresh every 30s)
 - **JSON API** at `http://localhost:3001/api/status`
+- Per-agent metrics: status (`ok` / `degraded` / `down`), RAM (MB), CPU (%), latency (ms), plus 10-point histories
+- Thresholds — RAM: <350MB green, 350–450MB warn, >450MB crit; CPU: <60% / 60–80% / >80%; latency: <200ms / 200–500ms / >500ms
+- Alerts via Discord webhook (`HEARTBEAT_WEBHOOK_URL`)
 
-**Configuration:**
-```bash
-# .env
-HEARTBEAT_PORT=3001
-WEBHOOK_URL=https://discord.com/api/webhooks/...  # Optional Discord alerts
-```
+### Routing Format (gateway running)
 
-### Metrics Collected
-| Metric | Source | Thresholds |
-|--------|--------|------------|
-| Status | `/health` endpoint ok flag | ok, degraded, down |
-| RAM | `memory_used_mb` or `ram` from response | Green: <350MB, Warn: 350-450MB, Crit: >450MB |
-| CPU | `cpu_percent` or `cpu` from response | Green: <60%, Warn: 60-80%, Crit: >80% |
-| Latency | Measured ping time | Green: <200ms, Warn: 200-500ms, Crit: >500ms |
+- `@demo hello` → routes to the `demo` agent (any configured agent name works)
+- `hello` → routes to `DEFAULT_AGENT`
+- `@username` Discord mentions resolve when the username matches an agent name
 
-**Status codes:**
-- 🟢 `ok` — Agent responding normally
-- 🟡 `degraded` — Agent responding but with issues
-- 🔴 `down` — Agent not responding
-
-### API Response Format
-```json
-{
-  "timestamp": "2026-05-13T12:00:00.000Z",
-  "summary": {
-    "total": 16,
-    "ok": 15,
-    "degraded": 0,
-    "down": 1,
-    "avgRam": 312,
-    "avgCpu": "5.2",
-    "avgLatency": 45
-  },
-  "agents": {
-    "Angela": {
-      "name": "Angela",
-      "host": "100.115.150.19",
-      "port": 18789,
-      "status": "ok",
-      "ram": 298,
-      "cpu": 3.5,
-      "latency": 42,
-      "lastSeen": "2026-05-13T12:00:00.000Z",
-      "ramHistory": [295, 298, 302, 298],
-      "cpuHistory": [3.2, 3.5, 4.1, 3.5],
-      "latencyHistory": [45, 42, 48, 42]
-    }
-  }
-}
-```
-
-## Agent Adapter Deployment
-
-Each OpenClaw agent needs an adapter running. Deploy to all machines:
-
-```bash
-# From gateway directory
-bash scripts/deploy-adapters.sh
-```
-
-This installs and starts adapters for all agents on their respective machines.
-
-## Docker
+### Docker
 
 ```bash
 docker-compose up -d
 ```
 
-## Routing Format (when full gateway is running)
+The compose file runs the gateway with host networking, a 15s stop grace period (message drain), a persisted journal volume, and a `/health` healthcheck. Pass the fleet via `AGENTS_JSON` / `HEARTBEAT_AGENTS_JSON` environment variables.
 
-- `@peggy hello` → Routes to Peggy agent
-- `hello` → Routes to default agent (Peggy)
+### Configuration
 
-## Agent API
+`.env` (see `.env.example`): `GATEWAY_PORT`, `GATEWAY_HOST`, `DISCORD_BOT_TOKEN`, `DISCORD_CLIENT_ID`, `DISCORD_GUILD_ID`, `HEARTBEAT_PORT`, `HEARTBEAT_WEBHOOK_URL`, `AGENTS_JSON`, `HEARTBEAT_AGENTS_JSON`, `DEFAULT_AGENT`.
 
-Each agent adapter exposes:
+### Project Structure
 
-- `GET /health` — Health check
-- `POST /process` — Process message (JSON body with platform, source, content)
+```
+agent-gateway/
+├── src/
+│   ├── index.js               # gateway entry point
+│   ├── config.js              # ports + agent fleet loading (env/file)
+│   ├── gateway/Gateway.js     # plugin orchestration, shutdown/drain
+│   ├── gateway/journal.js     # message journal (persisted to ./data)
+│   ├── plugins/DiscordPlugin.js
+│   ├── router/Router.js       # message → agent routing
+│   ├── agent/AgentClient.js   # HTTP client for agent adapters
+│   ├── agent/AgentAdapter.js  # adapter deployed alongside agents
+│   └── heartbeat/             # heartbeat server + dashboard
+├── scripts/                   # deploy-adapters.sh, deploy-heartbeat.sh
+├── public/dashboard.html
+├── test/                      # node --test test/*.test.js
+├── MCP-BRIDGE-*.md            # MCP bridge documentation set
+└── docker-compose.yml, Dockerfile
+```
+
+Additional design docs in this repo: [ARCHITECTURE.md](./ARCHITECTURE.md), [DEPLOY.md](./DEPLOY.md), [RESTART-SAFEGUARDS.md](./RESTART-SAFEGUARDS.md), [HEARTBEAT-ENHANCEMENTS.md](./HEARTBEAT-ENHANCEMENTS.md), [CLAUDE.md](./CLAUDE.md).

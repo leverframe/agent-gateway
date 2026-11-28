@@ -25,7 +25,7 @@ Enhanced the Agent Gateway heartbeat monitoring system to collect and display:
 - Added static file serving for `public/` directory
 - Added `/dashboard` route for standalone dashboard
 
-### 2. `src/heartbeat/HeartbeatCollector.js`
+### 2. Heartbeat collector (now inline in `src/heartbeat/server.js`)
 **Changes:**
 - Added RAM and CPU extraction from `/health` endpoint response
 - Added history tracking for trends

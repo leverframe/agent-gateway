@@ -3,12 +3,14 @@
 ## Base URL
 
 ```
-http://100.115.150.19:5555
+http://localhost:5555
 ```
+
+Adjust the host if the bridge runs on a different machine than the caller (`http://<your-host>:5555`).
 
 ## Authentication
 
-**Current:** No authentication (trusted Tailscale network only)
+**Current:** No authentication (trusted private network only)
 
 **Future:** Bearer token authentication
 
@@ -79,7 +81,7 @@ GET /linear/teams
 
 **cURL:**
 ```bash
-curl http://100.115.150.19:5555/linear/teams | jq '.result.tools[].name'
+curl http://localhost:5555/linear/teams | jq '.result.tools[].name'
 ```
 
 #### Call Linear Tool (Generic)
@@ -393,7 +395,7 @@ Content-Type: application/json
 ### Search Linear for infrastructure issues
 
 ```bash
-curl -X POST http://100.115.150.19:5555/linear/search_issues \
+curl -X POST http://localhost:5555/linear/search_issues \
   -H 'Content-Type: application/json' \
   -d '{"query": "infra", "limit": 5}' | \
   jq '.result.content[0].text | fromjson'
@@ -402,7 +404,7 @@ curl -X POST http://100.115.150.19:5555/linear/search_issues \
 ### Create a Linear issue
 
 ```bash
-curl -X POST http://100.115.150.19:5555/linear/create_issue \
+curl -X POST http://localhost:5555/linear/create_issue \
   -H 'Content-Type: application/json' \
   -d '{
     "title": "Test issue from API",
@@ -415,7 +417,7 @@ curl -X POST http://100.115.150.19:5555/linear/create_issue \
 ### List all Linear tools
 
 ```bash
-curl http://100.115.150.19:5555/linear/teams | \
+curl http://localhost:5555/linear/teams | \
   jq '.result.tools[] | {name, description}'
 ```
 
@@ -441,7 +443,7 @@ curl ... | jq '.result.content[0].text | fromjson | .[]'
 ### Using JavaScript
 
 ```javascript
-const response = await fetch('http://100.115.150.19:5555/linear/list_issues', {
+const response = await fetch('http://localhost:5555/linear/list_issues', {
   method: 'POST',
   headers: { 'Content-Type': 'application/json' },
   body: JSON.stringify({ limit: 10 })
@@ -457,7 +459,7 @@ console.log(issues);
 import requests
 
 response = requests.post(
-    'http://100.115.150.19:5555/linear/list_issues',
+    'http://localhost:5555/linear/list_issues',
     json={'limit': 10}
 )
 data = response.json()

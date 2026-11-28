@@ -1,9 +1,10 @@
 # MCP Bridge for OpenClaw Agents
 
-**Status:** ✅ Production Ready
+**Status:** Reference implementation + full deployment docs
 **Version:** 4.0
-**Deployed:** 2026-05-13
-**Location:** userve2 (100.115.150.19:5555)
+**Deployable:** Anywhere — redeploy on any Linux host via the [Deployment Guide](./MCP-BRIDGE-DEPLOY.md)
+
+The bridge is not tied to any particular machine: it is a single-file Node.js service (see `server.js` in the deployment guide) that you can stand up on any Linux host reachable from your agents. A previous production deployment ran on a host that has since been retired; the reference code and docs here are the current source of truth for redeploying it.
 
 ## What is this?
 
@@ -27,47 +28,47 @@ The MCP Bridge enables OpenClaw agents (which are MCP **servers**) to consume ex
 Use any OpenClaw agent with the `mcp-tools` skill enabled:
 
 ```
-@Angela search Linear for "infrastructure" issues
-@Angela create a Linear issue titled "Fix deployment bug"
-@Angela list my assigned GitHub issues
+@your-agent search Linear for "infrastructure" issues
+@your-agent create a Linear issue titled "Fix deployment bug"
+@your-agent list my assigned GitHub issues
 ```
 
 ### For Developers (via cURL)
 
 ```bash
 # Health check
-curl http://100.115.150.19:5555/health
+curl http://localhost:5555/health
 
 # List all Linear tools
-curl http://100.115.150.19:5555/linear/teams | jq '.result.tools[].name'
+curl http://localhost:5555/linear/teams | jq '.result.tools[].name'
 
 # Search Linear issues
-curl -X POST http://100.115.150.19:5555/linear/search_issues \
+curl -X POST http://localhost:5555/linear/search_issues \
   -H 'Content-Type: application/json' \
   -d '{"query": "test", "limit": 5}' | \
   jq '.result.content[0].text | fromjson'
 
 # Create a Linear issue
-curl -X POST http://100.115.150.19:5555/linear/create_issue \
+curl -X POST http://localhost:5555/linear/create_issue \
   -H 'Content-Type: application/json' \
   -d '{"title": "Test from API", "teamId": "YOUR-TEAM-ID"}'
 ```
 
-## Deployment Status
+## Component Status
 
 | Component | Location | Status |
 |-----------|----------|--------|
-| HTTP Wrapper | userve2:5555 | ✅ Running |
+| HTTP Wrapper | Any Linux host (port 5555) | Reference implementation (`server.js` in deploy guide) |
 | Linear MCP | @hatcloud/linear-mcp | ✅ 17 tools |
 | GitHub MCP | github-mcp | ✅ 2+ tools |
-| Angela Skill | ~/.openclaw-angela/skills/mcp-tools/ | ✅ Enabled |
+| Agent Skill | ~/.openclaw-<agent-name>/skills/mcp-tools/ | Template in deploy guide |
 
 ## Architecture Overview
 
 ```
 ┌─────────────────┐      HTTP POST       ┌─────────────────────┐
 │  OpenClaw Agent │ ───────────────────► │  MCP HTTP Wrapper   │
-│  (e.g., Angela) │ <─────────────────── │  Port 5555          │
+│ (mcp-tools skill) │ <───────────────── │  Port 5555          │
 └─────────────────┘      JSON Response   └─────────────────────┘
                                                  │
                                                  │ stdio + JSON-RPC
@@ -146,9 +147,9 @@ curl ... | jq '.result.content[0].text | fromjson | .[0].title'
 
 ## Project Files
 
-### Documentation (local)
+### Documentation (this repo)
 ```
-E:/dev/projects/agent-gateway/
+agent-gateway/
 ├── MCP-BRIDGE-README.md              # This file
 ├── MCP-BRIDGE-ARCHITECTURE.md        # Architecture documentation
 ├── MCP-BRIDGE-API.md                 # API reference
@@ -156,7 +157,7 @@ E:/dev/projects/agent-gateway/
 └── MCP-BRIDGE-TROUBLESHOOTING.md     # Troubleshooting guide
 ```
 
-### Server Files (userve2)
+### Server Files (bridge host)
 ```
 ~/mcp-http-wrapper/
 ├── server.js                         # Main HTTP wrapper (Express)
@@ -166,15 +167,15 @@ E:/dev/projects/agent-gateway/
 ~/.config/systemd/user/
 └── mcp-http-wrapper.service          # Systemd service
 
-~/.openclaw-angela/skills/mcp-tools/
+~/.openclaw-<agent-name>/skills/mcp-tools/
 └── SKILL.md                          # OpenClaw skill definition
 ```
 
 ## Service Management
 
 ```bash
-# SSH into userve2
-ssh newell@100.115.150.19
+# SSH into the bridge host
+ssh user@<your-host>
 
 # Check status
 systemctl --user status mcp-http-wrapper
@@ -219,10 +220,10 @@ See [MCP-BRIDGE-API.md](./MCP-BRIDGE-API.md) for complete API documentation.
 
 | Aspect | Status | Notes |
 |--------|--------|-------|
-| Network | Tailscale only | Trusted private network |
+| Network | Private network | Trusted network (VPN/overlay or firewalled LAN) |
 | Authentication | None | Planned for v5 |
 | API Key Storage | Plaintext | On secured server |
-| Access Control | Network-level | Tailscale ACLs |
+| Access Control | Network-level | Firewall / network ACLs |
 
 **Credentials stored in:** `~/mcp-http-wrapper/server.js`
 
@@ -255,9 +256,9 @@ See [MCP-BRIDGE-TROUBLESHOOTING.md](./MCP-BRIDGE-TROUBLESHOOTING.md) for:
 
 Quick diagnostic:
 ```bash
-curl http://100.115.150.19:5555/health && \
-  curl http://100.115.150.19:5555/linear/teams | jq '.result.tools | length' && \
-  curl http://100.115.150.19:5555/github/tools | jq '.result.tools | length'
+curl http://localhost:5555/health && \
+  curl http://localhost:5555/linear/teams | jq '.result.tools | length' && \
+  curl http://localhost:5555/github/tools | jq '.result.tools | length'
 ```
 
 ## Roadmap
@@ -295,7 +296,7 @@ See [Deployment Guide](./MCP-BRIDGE-DEPLOY.md) for detailed instructions.
 For issues or questions:
 
 1. Check [Troubleshooting](./MCP-BRIDGE-TROUBLESHOOTING.md)
-2. Run diagnostic: `~/diagnose-mcp-bridge.sh` (on userve2)
+2. Run diagnostic: `~/diagnose-mcp-bridge.sh` (on the bridge host)
 3. Check logs: `journalctl --user -u mcp-http-wrapper -n 100`
 
 ## Related Projects
@@ -313,4 +314,4 @@ MIT
 
 **Last Updated:** 2026-05-13
 **Maintainer:** Jordan (newell)
-**Infrastructure:** userve2 (100.115.150.19)
+**Deployment:** Portable — no fixed infrastructure; redeploy on any Linux host via the deployment guide

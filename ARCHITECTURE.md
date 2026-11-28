@@ -1,6 +1,6 @@
 # Agent Gateway Architecture
 
-**Private Infrastructure on Tailscale**
+**Any network the operator trusts — VPN, LAN, or localhost. Plain HTTP throughout.**
 
 ## Overview
 
@@ -8,8 +8,8 @@ A plugin-based gateway that routes messages from any platform (Discord, Slack, T
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
-│                    Tailscale Network                         │
-│                    (100.x.x.x/16)                           │
+│                    Private Network                            │
+│              (VPN, LAN, or localhost)                        │
 │                                                              │
 │  ┌────────────────────────────────────────────────────┐    │
 │  │           Gateway Service                            │    │
@@ -27,8 +27,8 @@ A plugin-based gateway that routes messages from any platform (Discord, Slack, T
 │  ┌────────────────────────────────────────────────────┐    │
 │  │              Agent Fleet (Docker)                   │    │
 │  │  ┌─────────┐ ┌─────────┐ ┌─────────┐           │    │
-│  │  │ Angela  │ │ Cameron │ │  Lucy   │  ...      │    │
-│  │  │ :18790  │ │ :18793  │ │ :18792  │           │    │
+│  │  │ agent-a │ │ agent-b │ │ agent-c │  ...      │    │
+│  │  │ :port   │ │ :port   │ │ :port   │           │    │
 │  │  └─────────┘ └─────────┘ └─────────┘           │    │
 │  └────────────────────────────────────────────────────┘    │
 │                                                              │

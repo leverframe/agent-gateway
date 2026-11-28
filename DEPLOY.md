@@ -4,7 +4,7 @@
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
-│                    Tailscale Network                         │
+│                    Private Network                            │
 │                                                              │
 │  ┌──────────────────┐                                       │
 │  │  Gateway Service │                                       │
@@ -33,16 +33,16 @@ The heartbeat collector monitors all agents and provides a dashboard — no Disc
 
 ```bash
 cd E:/dev/projects/agent-gateway
-bash scripts/deploy-heartbeat.sh newell@100.96.24.76
+bash scripts/deploy-heartbeat.sh user@<your-host>
 ```
 
-This deploys to `uservem4` (Clifford's machine) by default. Dashboard: http://100.96.24.76:3001
+This deploys to the target host over SSH. Dashboard: http://<your-host>:3001
 
 **Optional:** Add Discord webhook for alerts:
 ```bash
-ssh newell@100.96.24.76 "sudo nano /opt/heartbeat-collector/.env"
+ssh user@<your-host> "sudo nano /opt/heartbeat-collector/.env"
 # Add: HEARTBEAT_WEBHOOK_URL=https://discord.com/api/webhooks/...
-ssh newell@100.96.24.76 "sudo systemctl restart heartbeat-collector"
+ssh user@<your-host> "sudo systemctl restart heartbeat-collector"
 ```
 
 ## Step 1.5: Deploy Full Gateway (Optional)
@@ -111,26 +111,21 @@ bash scripts/deploy-adapters.sh
 # Check gateway
 curl http://localhost:3000/health
 
-# Check individual agent adapters
-curl http://100.115.150.19:19790/health  # Angela
-curl http://100.115.150.19:19793/health  # Cameron
+# Check individual agent adapters (adapter port = agent's OpenClaw port + 1000)
+curl http://<agent-host>:19790/health
+curl http://<agent-host>:19793/health
 # etc.
 ```
 
 ## Ports Reference
 
-| Agent | Machine | OpenClaw | Adapter |
-|-------|---------|----------|---------|
-| Angela | userve2 | 18790 | 19790 |
-| Cameron | userve2 | 18793 | 19793 |
-| Lucy | userve2 | 18792 | 19792 |
-| Rooney | userve2 | 18791 | 19791 |
-| Darlene | userve1 | 18790 | 19790 |
-| Donna | userve1 | 18791 | 19791 |
-| Kate | userve1 | 18792 | 19792 |
-| Miranda | userve1 | 18793 | 19793 |
-| Andy | uservem3 | 18791 | 19891 |
-| Jessica | uservem3 | 18792 | 19892 |
-| Peggy | uservem3 | 18794 | 19894 |
-| Wendy | uservem3 | 18793 | 19893 |
-| Clifford | uservem4 | 18797 | 19897 |
+Adapter ports are derived from each agent's OpenClaw gateway port: **adapter = OpenClaw port + 1000**. Agents run wherever your fleet runs — the gateway only needs to reach each agent's host over the network.
+
+| Agent | Host | OpenClaw | Adapter |
+|-------|------|----------|---------|
+| agent-a | <host-a> | 18790 | 19790 |
+| agent-b | <host-a> | 18791 | 19791 |
+| agent-c | <host-b> | 18790 | 19790 |
+| agent-d | <host-b> | 18793 | 19793 |
+
+Pick any free OpenClaw port per host; the adapter port follows automatically.

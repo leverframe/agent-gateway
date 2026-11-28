@@ -2,7 +2,7 @@
 
 ## Prerequisites
 
-- Linux machine (userve2 or similar)
+- Linux machine reachable from your agents
 - Node.js 18+ installed
 - npx available
 - systemd (for service management)
@@ -31,7 +31,7 @@
 ## Step 2: Create Project Directory
 
 ```bash
-ssh newell@100.115.150.19
+ssh user@<your-host>
 mkdir -p ~/mcp-http-wrapper
 cd ~/mcp-http-wrapper
 ```
@@ -270,16 +270,16 @@ journalctl --user -u mcp-http-wrapper -f
 ## Step 8: Configure Firewall (if needed)
 
 ```bash
-# Allow port 5555 on Tailscale
-sudo ufw allow from 100.0.0.0/8 to any port 5555
+# Allow port 5555 from your trusted/private network (adjust the CIDR to your network)
+sudo ufw allow from <trusted-cidr> to any port 5555
 ```
 
 ## Step 9: Test from Remote Machine
 
 ```bash
-# From another machine on Tailscale network
-curl http://100.115.150.19:5555/health
-curl -X POST http://100.115.150.19:5555/linear/search_issues \
+# From another machine on the private network
+curl http://<your-host>:5555/health
+curl -X POST http://<your-host>:5555/linear/search_issues \
   -H 'Content-Type: application/json' \
   -d '{"query": "test", "limit": 3}'
 ```
@@ -289,13 +289,13 @@ curl -X POST http://100.115.150.19:5555/linear/search_issues \
 ### Create Skill Directory
 
 ```bash
-# On the OpenClaw agent machine (e.g., Angela)
-mkdir -p ~/.openclaw-angela/skills/mcp-tools
+# On the OpenClaw agent machine
+mkdir -p ~/.openclaw-<agent-name>/skills/mcp-tools
 ```
 
 ### Create Skill File
 
-Create `~/.openclaw-angela/skills/mcp-tools/SKILL.md`:
+Create `~/.openclaw-<agent-name>/skills/mcp-tools/SKILL.md`:
 
 ```markdown
 ---
@@ -305,16 +305,17 @@ description: Linear and GitHub MCP tools via HTTP bridge
 
 ## MCP Tools Access
 
-You have access to Linear and GitHub MCP tools via HTTP bridge at http://100.115.150.19:5555
+You have access to Linear and GitHub MCP tools via HTTP bridge at http://<bridge-host>:5555
+(use `localhost` if the agent runs on the same machine as the bridge)
 
 ### Linear Tools (17 tools)
 
 \`\`\`bash
 # List all Linear tools
-curl -s http://100.115.150.19:5555/linear/teams | jq '.result.tools[].name'
+curl -s http://<bridge-host>:5555/linear/teams | jq '.result.tools[].name'
 
 # Call any Linear tool
-curl -s -X POST http://100.115.150.19:5555/linear/call \\
+curl -s -X POST http://<bridge-host>:5555/linear/call \\
   -H 'Content-Type: application/json' \\
   -d '{"tool": "list_issues", "args": {"limit": 5}}'
 \`\`\`
@@ -333,10 +334,10 @@ Available Linear tools:
 
 \`\`\`bash
 # List GitHub tools
-curl -s http://100.115.150.19:5555/github/tools | jq '.result.tools'
+curl -s http://<bridge-host>:5555/github/tools | jq '.result.tools'
 
 # Call GitHub tool
-curl -s -X POST http://100.115.150.19:5555/github/call \\
+curl -s -X POST http://<bridge-host>:5555/github/call \\
   -H 'Content-Type: application/json' \\
   -d '{"tool": "list_issues", "args": {...}}'
 \`\`\`
@@ -349,7 +350,7 @@ Parse the nested content: \`result.content[0].text\` contains JSON stringified d
 
 ### Enable Skill in OpenClaw Config
 
-Edit `~/.openclaw-angela/openclaw.json`:
+Edit `~/.openclaw-<agent-name>/openclaw.json`:
 
 ```json
 {
@@ -376,21 +377,21 @@ killall openclaw && openclaw gateway start
 ### Test from Discord
 
 ```
-@Angela search Linear for "test" issues
-@Angela create a Linear issue titled "Test from Discord"
+@your-agent search Linear for "test" issues
+@your-agent create a Linear issue titled "Test from Discord"
 ```
 
 ### Test from cURL
 
 ```bash
 # Health check
-curl http://100.115.150.19:5555/health
+curl http://localhost:5555/health
 
 # Linear tools count
-curl http://100.115.150.19:5555/linear/teams | jq '.result.tools | length'
+curl http://localhost:5555/linear/teams | jq '.result.tools | length'
 
 # Search issues
-curl -X POST http://100.115.150.19:5555/linear/search_issues \
+curl -X POST http://localhost:5555/linear/search_issues \
   -H 'Content-Type: application/json' \
   -d '{"query": "infra", "limit": 5}' | \
   jq '.result.content[0].text | fromjson'
@@ -402,14 +403,14 @@ To deploy to other OpenClaw agents:
 
 1. Copy the skill directory:
    ```bash
-   scp -r ~/.openclaw-angela/skills/mcp-tools \
-       newell@target-machine:~/.openclaw-AGENTNAME/skills/
+   scp -r ~/.openclaw-<agent-name>/skills/mcp-tools \
+       user@target-machine:~/.openclaw-<agent-name>/skills/
    ```
 
 2. Enable in their `openclaw.json`:
    ```bash
-   ssh newell@target-machine
-   vim ~/.openclaw-AGENTNAME/openclaw.json
+   ssh user@target-machine
+   vim ~/.openclaw-<agent-name>/openclaw.json
    # Add: "mcp-tools": {"enabled": true}
    ```
 
@@ -505,7 +506,7 @@ ss -tlnp | grep 5555
 Backup these files:
 - `~/mcp-http-wrapper/server.js`
 - `~/.config/systemd/user/mcp-http-wrapper.service`
-- `~/.openclaw-AGENTNAME/skills/mcp-tools/`
+- `~/.openclaw-<agent-name>/skills/mcp-tools/`
 
 ```bash
 tar czf mcp-bridge-backup-$(date +%Y%m%d).tar.gz \

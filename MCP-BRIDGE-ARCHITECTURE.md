@@ -45,7 +45,7 @@ These two cannot communicate directly because:
 
 ### 1. MCP HTTP Wrapper
 
-**File:** `/home/newell/mcp-http-wrapper/server.js`
+**File:** `~/mcp-http-wrapper/server.js`
 **Port:** 5555
 **Technology:** Node.js + Express
 
@@ -135,17 +135,17 @@ The MCP protocol requires a specific handshake:
 ┌─────────────────────────────────────────────────────────────┐
 │                    Trusted Zone                             │
 │  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐      │
-│  │  OpenClaw    │  │   Angela     │  │    Rooney    │      │
-│  │   Agents     │  │  (userve2)   │  │  (userve2)   │      │
+│  │  OpenClaw    │  │   Agent A    │  │   Agent B    │      │
+│  │   Agents     │  │  (any host)  │  │  (any host)  │      │
 │  └──────────────┘  └──────────────┘  └──────────────┘      │
 └─────────────────────────────────────────────────────────────┘
                            │
                            ▼
 ┌─────────────────────────────────────────────────────────────┐
-│                 HTTP Bridge (userve2:5555)                  │
+│                 HTTP Bridge (bridge host:5555)              │
 │  - API Keys stored in server.js                             │
 │  - No authentication (local only)                           │
-│  - Bound to 0.0.0.0 (Tailscale network access)              │
+│  - Bound to 0.0.0.0 (private network access)                │
 └─────────────────────────────────────────────────────────────┘
                            │
                            ▼
@@ -159,9 +159,9 @@ The MCP protocol requires a specific handshake:
 ```
 
 **Security considerations:**
-1. API keys stored in plaintext on userve2
+1. API keys stored in plaintext on the bridge host
 2. No authentication on HTTP wrapper (trusted network only)
-3. Tailscale provides network isolation
+3. Network isolation via a private network (VPN/overlay such as Tailscale, or a firewalled LAN)
 4. API keys have specific scopes (read/write for specific resources)
 
 ## Performance Characteristics
@@ -204,7 +204,7 @@ proc.on('close', () => {
 **Request:** Search Linear for "test" issues
 
 ```bash
-curl -X POST http://100.115.150.19:5555/linear/search_issues \
+curl -X POST http://localhost:5555/linear/search_issues \
   -H 'Content-Type: application/json' \
   -d '{"query": "test", "limit": 3}'
 ```
@@ -239,7 +239,7 @@ curl -X POST http://100.115.150.19:5555/linear/search_issues \
 | **HTTP Bridge** | Simple, works today | Slow (process spawn), no native support | ✅ Implemented |
 | mcp-proxy | Official tool | SSE only, OpenClaw doesn't support SSE | ❌ Incompatible |
 | Native OpenClaw MCP Client | Best performance | Requires OpenClaw core changes | 🔴 Future |
-| Hermes Agents (Miranda, Rooney) | Full MCP support | Separate platform, routing complexity | ✅ Available |
+| Hermes Agents | Full MCP support | Separate platform, routing complexity | ✅ Available |
 
 ## Architecture Decisions
 

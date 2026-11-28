@@ -1,39 +1,39 @@
 # MCP Bridge — Quick Reference Card
 
-**Base URL:** `http://100.115.150.19:5555`
+**Base URL:** `http://localhost:5555` (use `http://<your-host>:5555` if calling from another machine)
 
 ## Quick Commands
 
 ```bash
 # Health check
-curl http://100.115.150.19:5555/health
+curl http://localhost:5555/health
 
 # List Linear tools (17)
-curl http://100.115.150.19:5555/linear/teams | jq '.result.tools[].name'
+curl http://localhost:5555/linear/teams | jq '.result.tools[].name'
 
 # List GitHub tools
-curl http://100.115.150.19:5555/github/tools | jq '.result.tools[].name'
+curl http://localhost:5555/github/tools | jq '.result.tools[].name'
 
 # Search Linear
-curl -X POST http://100.115.150.19:5555/linear/search_issues \
+curl -X POST http://localhost:5555/linear/search_issues \
   -H 'Content-Type: application/json' \
   -d '{"query": "KEYWORD", "limit": 5}' | \
   jq '.result.content[0].text | fromjson'
 
 # Get Linear issue
-curl -X POST http://100.115.150.19:5555/linear/get_issue \
+curl -X POST http://localhost:5555/linear/get_issue \
   -H 'Content-Type: application/json' \
   -d '{"id": "XYZ-123"}' | \
   jq '.result.content[0].text | fromjson'
 
 # List Linear issues
-curl -X POST http://100.115.150.19:5555/linear/list_issues \
+curl -X POST http://localhost:5555/linear/list_issues \
   -H 'Content-Type: application/json' \
   -d '{"limit": 10}' | \
   jq '.result.content[0].text | fromjson'
 
 # Create Linear issue
-curl -X POST http://100.115.150.19:5555/linear/create_issue \
+curl -X POST http://localhost:5555/linear/create_issue \
   -H 'Content-Type: application/json' \
   -d '{"title": "TITLE", "teamId": "TEAM-UUID"}' | \
   jq '.result.content[0].text | fromjson'
@@ -83,7 +83,7 @@ curl ... | jq '.result.content[0].text | fromjson | length'
 
 ```bash
 # SSH into server
-ssh newell@100.115.150.19
+ssh user@<your-host>
 
 # Check status
 systemctl --user status mcp-http-wrapper
@@ -112,11 +112,11 @@ journalctl --user -u mcp-http-wrapper -f
 ## Discord Usage
 
 ```
-@Angela search Linear for "keyword"
-@Angela list my assigned Linear issues
-@Angela get Linear issue XYZ-123
-@Angela create Linear issue "Title" in XYZ team
-@Angela add comment to XYZ-123: "My comment"
+@your-agent search Linear for "keyword"
+@your-agent list my assigned Linear issues
+@your-agent get Linear issue XYZ-123
+@your-agent create Linear issue "Title" in XYZ team
+@your-agent add comment to XYZ-123: "My comment"
 ```
 
 ## Error Codes
@@ -130,14 +130,14 @@ journalctl --user -u mcp-http-wrapper -f
 
 ```bash
 # Full diagnostic
-curl http://100.115.150.19:5555/health && \
-  curl http://100.115.150.19:5555/linear/teams | jq '.result.tools | length'
+curl http://localhost:5555/health && \
+  curl http://localhost:5555/linear/teams | jq '.result.tools | length'
 
 # If 0 tools returned, restart service
-ssh newell@100.115.150.19 "systemctl --user restart mcp-http-wrapper"
+ssh user@<your-host> "systemctl --user restart mcp-http-wrapper"
 
 # If connection refused, check service
-ssh newell@100.115.150.19 "systemctl --user status mcp-http-wrapper"
+ssh user@<your-host> "systemctl --user status mcp-http-wrapper"
 ```
 
 ## File Locations
@@ -146,8 +146,8 @@ ssh newell@100.115.150.19 "systemctl --user status mcp-http-wrapper"
 |------|------|
 | Server | `~/mcp-http-wrapper/server.js` |
 | Service | `~/.config/systemd/user/mcp-http-wrapper.service` |
-| Skill | `~/.openclaw-angela/skills/mcp-tools/SKILL.md` |
-| Config | `~/.openclaw-angela/openclaw.json` |
+| Skill | `~/.openclaw-<agent-name>/skills/mcp-tools/SKILL.md` |
+| Config | `~/.openclaw-<agent-name>/openclaw.json` |
 
 ## Full Docs
 
