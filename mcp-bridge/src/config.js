@@ -28,6 +28,10 @@ export function loadServerConfig() {
   if (raw) {
     try {
       parsed = JSON.parse(raw);
+      if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+        console.warn('[mcp-bridge] SERVERS_JSON is not a server map; falling back to servers.json');
+        parsed = null;
+      }
     } catch (err) {
       console.warn(`[mcp-bridge] SERVERS_JSON is not valid JSON (${err.message}); falling back to servers.json`);
     }
@@ -40,6 +44,10 @@ export function loadServerConfig() {
     }
   }
   for (const [name, cfg] of Object.entries(parsed)) {
+    if (typeof cfg !== 'object' || cfg === null) {
+      console.warn(`[mcp-bridge] server '${name}' is not an object; skipping`);
+      continue;
+    }
     cfg.env = interpolateEnv(cfg.env);
   }
   return parsed;

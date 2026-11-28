@@ -50,3 +50,28 @@ test('loadServerConfig: falls back to servers.json file', () => {
 test('loadServerConfig: empty object when neither present', () => {
   assert.deepEqual(loadServerConfig(), {});
 });
+
+test('loadServerConfig: interpolates env through to each server entry', () => {
+  process.env.SECRET_TOKEN = 'abc123';
+  process.env.SERVERS_JSON = '{"srv":{"command":"node","env":{"K":"$SECRET_TOKEN"}}}';
+  const cfg = loadServerConfig();
+  assert.equal(cfg.srv.env.K, 'abc123');
+});
+
+test('loadServerConfig: non-object server entry passed through unchanged', () => {
+  process.env.SERVERS_JSON = '{"srv":"node x.js"}';
+  const cfg = loadServerConfig();
+  assert.equal(cfg.srv, 'node x.js');
+});
+
+test('loadServerConfig: invalid SERVERS_JSON falls back to file', () => {
+  process.env.SERVERS_JSON = 'not json';
+  fs.writeFileSync('servers.json', '{"filesrv":{"command":"node","args":["y.js"]}}');
+  assert.equal(loadServerConfig().filesrv.command, 'node');
+});
+
+test('loadServerConfig: SERVERS_JSON=null (not a map) falls back to file', () => {
+  process.env.SERVERS_JSON = 'null';
+  fs.writeFileSync('servers.json', '{"filesrv":{"command":"node","args":["y.js"]}}');
+  assert.equal(loadServerConfig().filesrv.command, 'node');
+});
