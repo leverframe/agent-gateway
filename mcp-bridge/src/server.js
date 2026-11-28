@@ -17,6 +17,7 @@ import { callMCPServer } from './mcp-client.js';
 
 export function createApp(servers = loadServerConfig()) {
   const app = express();
+  app.disable('x-powered-by');
   app.use(express.json());
 
   app.get('/health', (req, res) => res.json({ status: 'ok', servers: Object.keys(servers) }));
@@ -51,8 +52,15 @@ export function createApp(servers = loadServerConfig()) {
     }
   });
 
-  app.post('/:server/call', (req, res) => call(req, res, req.body.tool, req.body.args || {}));
+  app.post('/:server/call', (req, res) => {
+    if (!req.body.tool) return res.status(400).json({ error: "missing 'tool' in body" });
+    return call(req, res, req.body.tool, req.body.args || {});
+  });
   app.post('/:server/:tool', (req, res) => call(req, res, req.params.tool, req.body || {}));
+
+  // Catch-all 404 — unmatched routes (e.g. GET on a POST-only route) return
+  // JSON, never Express's HTML error page.
+  app.use((req, res) => res.status(404).json({ error: 'not found' }));
 
   // JSON parse/size errors and unexpected failures — JSON, never HTML/stacks.
   app.use((err, req, res, next) => {
@@ -67,7 +75,9 @@ export function createApp(servers = loadServerConfig()) {
 // comparison correct on Windows (import.meta.url is file:///E:/... there).
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const port = parseInt(process.env.BRIDGE_PORT || '5555');
-  createApp().listen(port, '0.0.0.0', () => {
-    console.log(`mcp-bridge running on port ${port} (servers: ${Object.keys(loadServerConfig()).join(', ') || 'none'})`);
+  const host = process.env.BRIDGE_HOST || '0.0.0.0';
+  const servers = loadServerConfig();
+  createApp(servers).listen(port, host, () => {
+    console.log(`mcp-bridge running on port ${port} (servers: ${Object.keys(servers).join(', ') || 'none'})`);
   });
 }

@@ -61,6 +61,7 @@ Error semantics (all JSON, never HTML):
 - `SERVERS_JSON` — inline JSON config (wins over the file; Docker-friendly)
 - `servers.json` — file config (same shape as `servers.example.json`)
 - `BRIDGE_PORT` — listen port (default 5555)
+- `BRIDGE_HOST` — bind address (default `0.0.0.0`; set `127.0.0.1` for loopback-only deployments)
 
 ## Running persistently (Linux)
 

@@ -29,6 +29,11 @@ test('GET /health returns ok', async () => {
   assert.equal(body.status, 'ok');
 });
 
+test('GET /health does not leak x-powered-by', async () => {
+  const res = await fetch(`${base}/health`);
+  assert.equal(res.headers.get('x-powered-by'), null);
+});
+
 test('GET /:server/tools lists tools', async () => {
   const res = await fetch(`${base}/fake/tools`);
   assert.equal(res.status, 200);
@@ -44,6 +49,25 @@ test('POST /:server/call routes by body.tool', async () => {
   });
   const body = await res.json();
   assert.equal(body.result.content[0].text, 'echo:{"q":1}');
+});
+
+test('POST /:server/call without tool returns 400', async () => {
+  const res = await fetch(`${base}/fake/call`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({}),
+  });
+  assert.equal(res.status, 400);
+  const body = await res.json();
+  assert.equal(body.error, "missing 'tool' in body");
+});
+
+test('GET on a POST-only route returns JSON 404, not HTML', async () => {
+  const res = await fetch(`${base}/fake/call`);
+  assert.equal(res.status, 404);
+  assert.match(res.headers.get('content-type'), /^application\/json/);
+  const body = await res.json();
+  assert.equal(body.error, 'not found');
 });
 
 test('POST /:server/:tool shorthand treats body as arguments', async () => {
