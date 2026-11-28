@@ -10,14 +10,17 @@
 
 import { spawn } from 'node:child_process';
 
-const SPAWN_TIMEOUT_MS = 15000;
 const RESPONSE_TIMEOUT_MS = 8000;
 const HANDSHAKE_DELAY_MS = 500;
 const INIT_DELAY_MS = 200;
 
 export async function callMCPServer(serverConfig, method, params = {}) {
+  // stderr is inherited: crash diagnostics surface on the parent console
+  // instead of being swallowed in an unconsumed pipe (which could also
+  // deadlock once the child fills its 64KB stderr buffer).
   const proc = spawn(serverConfig.command, serverConfig.args, {
     env: { ...process.env, ...serverConfig.env },
+    stdio: ['pipe', 'pipe', 'inherit'],
   });
 
   const responses = [];
@@ -37,18 +40,10 @@ export async function callMCPServer(serverConfig, method, params = {}) {
 
   let settled = false;
   let timer;
-  // Self-managed spawn timeout instead of spawn()'s `timeout` option: on a
-  // failed spawn Node never emits 'exit', so the internal option timer stays
-  // armed for the full 15s and pins the event loop (kept a test process alive
-  // long after every call had settled).
-  const spawnTimer = setTimeout(() => {
-    proc.kill();
-  }, SPAWN_TIMEOUT_MS);
   const settle = (fn, value) => {
     if (settled) return;
     settled = true;
     clearTimeout(timer);
-    clearTimeout(spawnTimer);
     proc.kill();
     fn(value);
   };
