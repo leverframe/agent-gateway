@@ -1,0 +1,57 @@
+/**
+ * Tests for the stdio MCP client against the fake-mcp fixture.
+ * Run: npm test
+ */
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { callMCPServer } from '../src/mcp-client.js';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const FAKE = path.join(__dirname, 'fake-mcp.js');
+
+const serverConfig = {
+  command: 'node',
+  args: [FAKE],
+  env: {},
+};
+
+test('callMCPServer: tools/list returns the fake tool catalog', async () => {
+  const res = await callMCPServer(serverConfig, 'tools/list');
+  assert.equal(res.result.tools.length, 2);
+  assert.equal(res.result.tools[0].name, 'echo');
+});
+
+test('callMCPServer: tools/call echoes arguments', async () => {
+  const res = await callMCPServer(serverConfig, 'tools/call', { name: 'echo', arguments: { q: 'hi' } });
+  assert.equal(res.result.content[0].text, 'echo:{"q":"hi"}');
+});
+
+test('callMCPServer: JSON-RPC error surfaces as .error', async () => {
+  const res = await callMCPServer(serverConfig, 'tools/call', { name: 'boom', arguments: {} });
+  assert.equal(res.error.message, 'fake failure');
+});
+
+test('callMCPServer: env is merged into the child process', async () => {
+  // The fake server ignores env, but this proves spawning with extra env
+  // does not break the handshake.
+  const res = await callMCPServer({ ...serverConfig, env: { EXTRA: '1' } }, 'tools/list');
+  assert.equal(res.result.tools.length, 2);
+});
+
+test('callMCPServer: nonexistent command rejects', async () => {
+  // On Windows, spawn of a missing binary may emit 'error' without 'close',
+  // so the call can either reject ('No response') or time out and resolve
+  // with { error: 'timeout' }. Accept either.
+  const res = await callMCPServer(
+    { command: 'definitely-not-a-real-binary-xyz', args: [], env: {} },
+    'tools/list',
+  ).catch((err) => ({ error: err.message }));
+  assert.ok(
+    res.error === 'timeout' || /No response/i.test(res.error),
+    `expected { error: 'timeout' } or a 'No response' rejection, got ${JSON.stringify(res)}`,
+  );
+});

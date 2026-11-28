@@ -75,3 +75,8 @@ test('loadServerConfig: SERVERS_JSON=null (not a map) falls back to file', () =>
   fs.writeFileSync('servers.json', '{"filesrv":{"command":"node","args":["y.js"]}}');
   assert.equal(loadServerConfig().filesrv.command, 'node');
 });
+
+test('loadServerConfig: servers.json containing null (not a map) -> {}', () => {
+  fs.writeFileSync('servers.json', 'null');
+  assert.deepEqual(loadServerConfig(), {});
+});

@@ -42,6 +42,10 @@ export function loadServerConfig() {
     } catch {
       parsed = {};
     }
+    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+      console.warn('[mcp-bridge] servers.json is not a server map; ignoring');
+      parsed = {};
+    }
   }
   for (const [name, cfg] of Object.entries(parsed)) {
     if (typeof cfg !== 'object' || cfg === null) {
