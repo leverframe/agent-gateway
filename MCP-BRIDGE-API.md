@@ -46,6 +46,7 @@ GET /health
 ```
 
 **Response:**
+
 ```json
 {
   "status": "ok",
@@ -64,6 +65,7 @@ GET /linear/tools
 ```
 
 **Response:**
+
 ```json
 {
   "result": {
@@ -80,6 +82,7 @@ GET /linear/tools
 ```
 
 **cURL:**
+
 ```bash
 curl http://localhost:5555/linear/tools | jq '.result.tools[].name'
 ```
@@ -169,13 +172,16 @@ Content-Type: application/json
 | sub_issues | boolean | No | Include sub-issues (default: false) |
 
 **Response:**
+
 ```json
 {
   "result": {
-    "content": [{
-      "type": "text",
-      "text": "{\"id\":\"...\",\"title\":\"...\",\"state\":{...}}"
-    }]
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"id\":\"...\",\"title\":\"...\",\"state\":{...}}"
+      }
+    ]
   }
 }
 ```
@@ -378,12 +384,13 @@ Content-Type: application/json
 
 ## Error Codes
 
-| HTTP Status | Meaning |
-|-------------|---------|
-| 200 | Success |
-| 500 | MCP server error or timeout |
+| HTTP Status | Meaning                     |
+| ----------- | --------------------------- |
+| 200         | Success                     |
+| 500         | MCP server error or timeout |
 
 **Error Response:**
+
 ```json
 {
   "error": "Error message here"
@@ -443,10 +450,10 @@ curl ... | jq '.result.content[0].text | fromjson | .[]'
 ### Using JavaScript
 
 ```javascript
-const response = await fetch('http://localhost:5555/linear/list_issues', {
-  method: 'POST',
-  headers: { 'Content-Type': 'application/json' },
-  body: JSON.stringify({ limit: 10 })
+const response = await fetch("http://localhost:5555/linear/list_issues", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({ limit: 10 }),
 });
 const data = await response.json();
 const issues = JSON.parse(data.result.content[0].text);

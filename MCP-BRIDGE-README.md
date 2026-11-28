@@ -57,12 +57,12 @@ curl -X POST http://localhost:5555/linear/create_issue \
 
 ## Component Status
 
-| Component | Location | Status |
-|-----------|----------|--------|
-| HTTP Wrapper | Any Linux host (port 5555) | Reference implementation — [`mcp-bridge/`](./mcp-bridge/) package |
-| Linear MCP | @hatcloud/linear-mcp | ✅ 17 tools |
-| GitHub MCP | github-mcp | ✅ 2+ tools |
-| Agent Skill | ~/.openclaw-<agent-name>/skills/mcp-tools/ | Template in deploy guide |
+| Component    | Location                                   | Status                                                            |
+| ------------ | ------------------------------------------ | ----------------------------------------------------------------- |
+| HTTP Wrapper | Any Linux host (port 5555)                 | Reference implementation — [`mcp-bridge/`](./mcp-bridge/) package |
+| Linear MCP   | @hatcloud/linear-mcp                       | ✅ 17 tools                                                       |
+| GitHub MCP   | github-mcp                                 | ✅ 2+ tools                                                       |
+| Agent Skill  | ~/.openclaw-<agent-name>/skills/mcp-tools/ | Template in deploy guide                                          |
 
 ## Architecture Overview
 
@@ -89,33 +89,33 @@ See [MCP-BRIDGE-ARCHITECTURE.md](./MCP-BRIDGE-ARCHITECTURE.md) for detailed arch
 
 ### Linear (17 tools)
 
-| Tool | Description |
-|------|-------------|
-| `get_issue` | Get full issue details with comments and sub-issues |
-| `list_issues` | List issues with filters (assignee, state, priority) |
-| `create_issue` | Create new issue with title, description, labels |
-| `update_issue` | Update existing issue fields |
-| `search_issues` | Full-text search across issues |
-| `get_teams` | List all teams |
-| `get_projects` | List all projects |
-| `get_status_map` | Get status names and IDs for a team |
-| `create_comment` | Add comment to an issue |
-| `list_comments` | List comments on an issue |
-| `create_attachment` | Upload attachment to issue |
-| `update_project` | Update project metadata |
-| `create_project` | Create new project |
-| `get_status_map` | Get workflow states for team |
-| `bulk_update_issues` | Update multiple issues at once |
-| `delete_issue` | Delete an issue |
-| `archive_issue` | Archive an issue |
+| Tool                 | Description                                          |
+| -------------------- | ---------------------------------------------------- |
+| `get_issue`          | Get full issue details with comments and sub-issues  |
+| `list_issues`        | List issues with filters (assignee, state, priority) |
+| `create_issue`       | Create new issue with title, description, labels     |
+| `update_issue`       | Update existing issue fields                         |
+| `search_issues`      | Full-text search across issues                       |
+| `get_teams`          | List all teams                                       |
+| `get_projects`       | List all projects                                    |
+| `get_status_map`     | Get status names and IDs for a team                  |
+| `create_comment`     | Add comment to an issue                              |
+| `list_comments`      | List comments on an issue                            |
+| `create_attachment`  | Upload attachment to issue                           |
+| `update_project`     | Update project metadata                              |
+| `create_project`     | Create new project                                   |
+| `get_status_map`     | Get workflow states for team                         |
+| `bulk_update_issues` | Update multiple issues at once                       |
+| `delete_issue`       | Delete an issue                                      |
+| `archive_issue`      | Archive an issue                                     |
 
 ### GitHub (2+ tools)
 
-| Tool | Description |
-|------|-------------|
-| `list_issues` | List repository issues |
-| `create_issue` | Create repository issue |
-| `add` | Add content to repository |
+| Tool           | Description               |
+| -------------- | ------------------------- |
+| `list_issues`  | List repository issues    |
+| `create_issue` | Create repository issue   |
+| `add`          | Add content to repository |
 
 See [MCP-BRIDGE-API.md](./MCP-BRIDGE-API.md) for complete API reference.
 
@@ -149,6 +149,7 @@ curl ... | jq '.result.content[0].text | fromjson | .[0].title'
 ## Project Files
 
 ### Documentation (this repo)
+
 ```
 agent-gateway/
 ├── MCP-BRIDGE-README.md              # This file
@@ -159,6 +160,7 @@ agent-gateway/
 ```
 
 ### Server Files (bridge host)
+
 ```
 <path-to-checkout>/mcp-bridge/        # the runnable package (npm install && npm start)
 ├── src/                              # bridge code (server.js is the entry point)
@@ -197,11 +199,13 @@ systemctl --user disable mcp-http-wrapper
 ## API Endpoints
 
 ### Health
+
 ```
 GET /health
 ```
 
 ### Linear
+
 ```
 GET  /linear/tools          # List all Linear tools
 POST /linear/call           # Call any Linear tool
@@ -209,6 +213,7 @@ POST /linear/:tool          # Call specific Linear tool
 ```
 
 ### GitHub
+
 ```
 GET  /github/tools          # List all GitHub tools
 POST /github/call           # Call any GitHub tool
@@ -219,27 +224,28 @@ See [MCP-BRIDGE-API.md](./MCP-BRIDGE-API.md) for complete API documentation.
 
 ## Security
 
-| Aspect | Status | Notes |
-|--------|--------|-------|
-| Network | Private network | Trusted network (VPN/overlay or firewalled LAN) |
-| Authentication | None | Planned for v5 |
-| API Key Storage | Plaintext | On secured server |
-| Access Control | Network-level | Firewall / network ACLs |
+| Aspect          | Status          | Notes                                           |
+| --------------- | --------------- | ----------------------------------------------- |
+| Network         | Private network | Trusted network (VPN/overlay or firewalled LAN) |
+| Authentication  | None            | Planned for v5                                  |
+| API Key Storage | Plaintext       | On secured server                               |
+| Access Control  | Network-level   | Firewall / network ACLs                         |
 
 **Credentials live in env vars** (`LINEAR_API_KEY` / `GITHUB_TOKEN`) referenced from `servers.json` — never committed (`mcp-bridge/servers.json` is gitignored)
 
 ## Performance
 
-| Metric | Value | Notes |
-|--------|-------|-------|
-| Request latency | 500-2000ms | Spawning new process per request |
-| Memory overhead | ~15-20MB | Node.js + Express |
-| Timeout | 8 seconds | Per-request |
-| Concurrent requests | 1 per process | Isolated spawning |
+| Metric              | Value         | Notes                            |
+| ------------------- | ------------- | -------------------------------- |
+| Request latency     | 500-2000ms    | Spawning new process per request |
+| Memory overhead     | ~15-20MB      | Node.js + Express                |
+| Timeout             | 8 seconds     | Per-request                      |
+| Concurrent requests | 1 per process | Isolated spawning                |
 
 ## Deployment
 
 See [MCP-BRIDGE-DEPLOY.md](./MCP-BRIDGE-DEPLOY.md) for:
+
 - Full deployment instructions
 - API key setup
 - OpenClaw skill configuration
@@ -249,6 +255,7 @@ See [MCP-BRIDGE-DEPLOY.md](./MCP-BRIDGE-DEPLOY.md) for:
 ## Troubleshooting
 
 See [MCP-BRIDGE-TROUBLESHOOTING.md](./MCP-BRIDGE-TROUBLESHOOTING.md) for:
+
 - Service not running
 - MCP server errors
 - Network issues
@@ -256,6 +263,7 @@ See [MCP-BRIDGE-TROUBLESHOOTING.md](./MCP-BRIDGE-TROUBLESHOOTING.md) for:
 - Response parsing issues
 
 Quick diagnostic:
+
 ```bash
 curl http://localhost:5555/health && \
   curl http://localhost:5555/linear/tools | jq '.result.tools | length' && \
@@ -283,12 +291,12 @@ See [Deployment Guide](./MCP-BRIDGE-DEPLOY.md) for detailed instructions.
 
 ## Version History
 
-| Version | Date | Changes |
-|---------|------|---------|
-| 4.0 | 2026-05-13 | Production ready, 17 Linear tools, OpenClaw skill |
-| 3.0 | 2026-05-13 | Added `notifications/initialized` handshake |
-| 2.0 | 2026-05-13 | Fixed MCP protocol implementation |
-| 1.0 | 2026-05-12 | Initial prototype |
+| Version | Date       | Changes                                           |
+| ------- | ---------- | ------------------------------------------------- |
+| 4.0     | 2026-05-13 | Production ready, 17 Linear tools, OpenClaw skill |
+| 3.0     | 2026-05-13 | Added `notifications/initialized` handshake       |
+| 2.0     | 2026-05-13 | Fixed MCP protocol implementation                 |
+| 1.0     | 2026-05-12 | Initial prototype                                 |
 
 ## Support
 

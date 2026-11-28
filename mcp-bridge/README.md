@@ -2,7 +2,7 @@
 
 Consume stdio MCP servers over plain REST. One command, no VPN, no client SDK.
 
-**Problem:** Agent platforms that expose tools (MCP **servers**) often can't *consume* tools (they're not MCP **clients**). Your agent can serve tools to Claude Desktop but can't call Linear's or GitHub's MCP servers itself.
+**Problem:** Agent platforms that expose tools (MCP **servers**) often can't _consume_ tools (they're not MCP **clients**). Your agent can serve tools to Claude Desktop but can't call Linear's or GitHub's MCP servers itself.
 
 **Solution:** this bridge. It wraps any stdio MCP server and exposes its tools as ordinary HTTP endpoints — so any HTTP-capable agent can call them.
 
@@ -25,27 +25,33 @@ Any stdio MCP server works. Add an entry to `servers.json`:
 
 ```json
 {
-  "myserver": { "command": "npx", "args": ["some-mcp-package", "stdio"], "env": { "API_KEY": "$MY_API_KEY" } }
+  "myserver": {
+    "command": "npx",
+    "args": ["some-mcp-package", "stdio"],
+    "env": { "API_KEY": "$MY_API_KEY" }
+  }
 }
 ```
 
 The name becomes the URL prefix (`/myserver/...`). Env values of the form `$NAME` / `${NAME}` are read from the bridge's process env at startup; literals pass through.
 
 Notes:
+
 - `npx` in `command` works as-is on Linux/Docker (the deployment target). On Windows, spawn needs the `.cmd` form (`npx.cmd`) or `shell: true` semantics — the bridge spawns without a shell, so prefer Linux for real use.
 - Avoid server names `health`, `call`, or `tools` — they collide with reserved routes.
 - Each tool call spawns the configured server, does the MCP handshake (fixed ~0.7s overhead per call), and exits. Stateless by design — simple, no pools to leak, but not the choice for high-RPS use.
 
 ## HTTP API
 
-| Route | Meaning |
-|-------|---------|
-| `GET /health` | liveness + configured server names |
-| `GET /:server/tools` | the server's tool catalog (`tools/list`) |
-| `POST /:server/call` | call a tool — body `{"tool": "name", "args": {...}}` |
-| `POST /:server/:tool` | shorthand — body IS the arguments |
+| Route                 | Meaning                                              |
+| --------------------- | ---------------------------------------------------- |
+| `GET /health`         | liveness + configured server names                   |
+| `GET /:server/tools`  | the server's tool catalog (`tools/list`)             |
+| `POST /:server/call`  | call a tool — body `{"tool": "name", "args": {...}}` |
+| `POST /:server/:tool` | shorthand — body IS the arguments                    |
 
 Error semantics (all JSON, never HTML):
+
 - Unknown server → `404 {error}`
 - Backend JSON-RPC error, spawn failure, or call timeout (8s) → `502 {error}`
 - Malformed or oversized JSON body (default limit 100kb) → `400` / `413 {error}`

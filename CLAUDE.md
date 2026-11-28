@@ -45,5 +45,5 @@ Runs on a private network reachable from your agents. Docker container or direct
 - .env file contains Discord bot token and agent URLs (in .gitignore)
 - test-discord.js / test-simple.js / test-final.js are manual test scripts, not unit tests
 - Heartbeat collector runs as a separate server (different npm script)
-- MCP bridge docs cover Linear/GitHub HTTP integration (see MCP-BRIDGE-*.md files)
+- MCP bridge docs cover Linear/GitHub HTTP integration (see MCP-BRIDGE-\*.md files)
 - backup-agent-configs.sh backs up OpenClaw agent configurations

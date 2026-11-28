@@ -41,27 +41,27 @@ curl -X POST http://localhost:5555/linear/create_issue \
 
 ## Linear Tools
 
-| Tool | Description | Required Args |
-|------|-------------|---------------|
-| `get_issue` | Get issue details | `id` (e.g., "XYZ-123") |
-| `list_issues` | List issues with filters | optional: `limit`, `state`, `assignee` |
-| `create_issue` | Create new issue | `title`, `teamId` |
-| `update_issue` | Update existing issue | `id` + fields to update |
-| `search_issues` | Search by keyword | `query` |
-| `get_teams` | List all teams | none |
-| `get_projects` | List all projects | none |
-| `get_status_map` | Get team states | `team` (e.g., "XYZ") |
-| `create_comment` | Add comment | `issueId`, `body` |
+| Tool             | Description              | Required Args                          |
+| ---------------- | ------------------------ | -------------------------------------- |
+| `get_issue`      | Get issue details        | `id` (e.g., "XYZ-123")                 |
+| `list_issues`    | List issues with filters | optional: `limit`, `state`, `assignee` |
+| `create_issue`   | Create new issue         | `title`, `teamId`                      |
+| `update_issue`   | Update existing issue    | `id` + fields to update                |
+| `search_issues`  | Search by keyword        | `query`                                |
+| `get_teams`      | List all teams           | none                                   |
+| `get_projects`   | List all projects        | none                                   |
+| `get_status_map` | Get team states          | `team` (e.g., "XYZ")                   |
+| `create_comment` | Add comment              | `issueId`, `body`                      |
 
 ## Priority Levels
 
-| Value | Name |
-|-------|------|
-| 0 | No priority |
-| 1 | Urgent |
-| 2 | High |
-| 3 | Normal |
-| 4 | Low |
+| Value | Name        |
+| ----- | ----------- |
+| 0     | No priority |
+| 1     | Urgent      |
+| 2     | High        |
+| 3     | Normal      |
+| 4     | Low         |
 
 ## Response Parsing
 
@@ -121,10 +121,10 @@ journalctl --user -u mcp-http-wrapper -f
 
 ## Error Codes
 
-| HTTP | Meaning |
-|------|---------|
-| 200 | Success |
-| 500 | MCP server error or timeout |
+| HTTP | Meaning                     |
+| ---- | --------------------------- |
+| 200  | Success                     |
+| 500  | MCP server error or timeout |
 
 ## Troubleshooting
 
@@ -142,12 +142,12 @@ ssh user@<your-host> "systemctl --user status mcp-http-wrapper"
 
 ## File Locations
 
-| File | Path |
-|------|------|
-| Code | `agent-gateway/mcp-bridge/` (run with `npm start`) |
-| Service | `~/.config/systemd/user/mcp-http-wrapper.service` |
-| Skill | `~/.openclaw-<agent-name>/skills/mcp-tools/SKILL.md` |
-| Config | `~/.openclaw-<agent-name>/openclaw.json` |
+| File    | Path                                                 |
+| ------- | ---------------------------------------------------- |
+| Code    | `agent-gateway/mcp-bridge/` (run with `npm start`)   |
+| Service | `~/.config/systemd/user/mcp-http-wrapper.service`    |
+| Skill   | `~/.openclaw-<agent-name>/skills/mcp-tools/SKILL.md` |
+| Config  | `~/.openclaw-<agent-name>/openclaw.json`             |
 
 ## Full Docs
 

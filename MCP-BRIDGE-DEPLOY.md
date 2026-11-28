@@ -74,6 +74,7 @@ curl http://localhost:5555/linear/tools | jq '.result.tools | length'
 ```
 
 Expected output:
+
 ```json
 {"status":"ok","servers":["linear","github"]}
 17
@@ -164,16 +165,20 @@ You have access to Linear and GitHub MCP tools via HTTP bridge at http://<bridge
 ### Linear Tools (17 tools)
 
 \`\`\`bash
+
 # List all Linear tools
+
 curl -s http://<bridge-host>:5555/linear/tools | jq '.result.tools[].name'
 
 # Call any Linear tool
+
 curl -s -X POST http://<bridge-host>:5555/linear/call \\
-  -H 'Content-Type: application/json' \\
-  -d '{"tool": "list_issues", "args": {"limit": 5}}'
+-H 'Content-Type: application/json' \\
+-d '{"tool": "list_issues", "args": {"limit": 5}}'
 \`\`\`
 
 Available Linear tools:
+
 - \`get_issue\` - Get issue details
 - \`list_issues\` - List issues with filters
 - \`create_issue\` - Create new issue
@@ -186,13 +191,16 @@ Available Linear tools:
 ### GitHub Tools
 
 \`\`\`bash
+
 # List GitHub tools
+
 curl -s http://<bridge-host>:5555/github/tools | jq '.result.tools'
 
 # Call GitHub tool
+
 curl -s -X POST http://<bridge-host>:5555/github/call \\
-  -H 'Content-Type: application/json' \\
-  -d '{"tool": "list_issues", "args": {...}}'
+-H 'Content-Type: application/json' \\
+-d '{"tool": "list_issues", "args": {...}}'
 \`\`\`
 
 ## Response Format
@@ -255,12 +263,14 @@ curl -X POST http://localhost:5555/linear/search_issues \
 To deploy to other OpenClaw agents:
 
 1. Copy the skill directory:
+
    ```bash
    scp -r ~/.openclaw-<agent-name>/skills/mcp-tools \
        user@target-machine:~/.openclaw-<agent-name>/skills/
    ```
 
 2. Enable in their `openclaw.json`:
+
    ```bash
    ssh user@target-machine
    vim ~/.openclaw-<agent-name>/openclaw.json
@@ -276,6 +286,7 @@ To add a new MCP server (e.g., Slack):
 1. Get API credentials (Slack token)
 
 2. Add an entry to `servers.json` (next to the existing servers):
+
    ```json
    "slack": {
      "command": "npx",
@@ -340,6 +351,7 @@ ss -tlnp | grep 5555
 ### Backup
 
 Backup these files:
+
 - `~/agent-gateway/mcp-bridge/` (the bridge package, incl. your `servers.json`)
 - `~/.config/systemd/user/mcp-http-wrapper.service`
 - `~/.openclaw-<agent-name>/skills/mcp-tools/`

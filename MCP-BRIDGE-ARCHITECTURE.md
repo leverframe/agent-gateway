@@ -17,6 +17,7 @@ The MCP Bridge enables OpenClaw agents (which are MCP **servers**) to consume ex
 **External MCP servers use stdio** — they speak JSON-RPC over stdin/stdout.
 
 These two cannot communicate directly because:
+
 1. OpenClaw doesn't have an MCP client implementation
 2. External MCP servers don't expose HTTP endpoints
 3. The protocols are incompatible (OpenClaw uses HTTP, MCP servers use stdio)
@@ -50,6 +51,7 @@ These two cannot communicate directly because:
 **Technology:** Node.js + Express
 
 **Responsibilities:**
+
 1. Accept HTTP POST requests from OpenClaw agents
 2. Spawn MCP server processes (npx @hatcloud/linear-mcp, etc.)
 3. Perform MCP protocol handshake (initialize → initialized → request)
@@ -159,6 +161,7 @@ The MCP protocol requires a specific handshake:
 ```
 
 **Security considerations:**
+
 1. API keys live in env vars on the bridge host (referenced from `servers.json`, never committed)
 2. No authentication on HTTP wrapper (trusted network only)
 3. Network isolation via a private network (VPN/overlay such as Tailscale, or a firewalled LAN)
@@ -166,12 +169,12 @@ The MCP protocol requires a specific handshake:
 
 ## Performance Characteristics
 
-| Metric | Value | Notes |
-|--------|-------|-------|
-| Request latency | ~500-2000ms | Spawning new process per request |
+| Metric              | Value         | Notes                                |
+| ------------------- | ------------- | ------------------------------------ |
+| Request latency     | ~500-2000ms   | Spawning new process per request     |
 | Concurrent requests | 1 per request | Each request spawns isolated process |
-| Memory overhead | ~15-20MB | Node.js + Express |
-| Timeout | 8-10 seconds | Configured per request |
+| Memory overhead     | ~15-20MB      | Node.js + Express                    |
+| Timeout             | 8-10 seconds  | Configured per request               |
 
 **Bottleneck:** Spawning a new Node process for each request is slow. Future optimization could use process pooling or persistent connections.
 
@@ -189,12 +192,12 @@ const timer = setTimeout(() => {
 }, 8000);
 
 // Process exit handling
-proc.on('close', () => {
+proc.on("close", () => {
   clearTimeout(timer);
   if (responses.length > 0) {
     resolve(responses[responses.length - 1]);
   } else {
-    reject(new Error('No response'));
+    reject(new Error("No response"));
   }
 });
 ```
@@ -210,6 +213,7 @@ curl -X POST http://localhost:5555/linear/search_issues \
 ```
 
 **Flow:**
+
 1. HTTP Wrapper receives POST request
 2. Spawns `npx @hatcloud/linear-mcp` with LINEAR_API_KEY env var
 3. Sends initialize handshake
@@ -219,6 +223,7 @@ curl -X POST http://localhost:5555/linear/search_issues \
 7. HTTP Wrapper returns response to caller
 
 **Response:**
+
 ```json
 {
   "result": {
@@ -234,12 +239,12 @@ curl -X POST http://localhost:5555/linear/search_issues \
 
 ## Comparison with Alternatives
 
-| Approach | Pros | Cons | Status |
-|----------|------|------|--------|
-| **HTTP Bridge** | Simple, works today | Slow (process spawn), no native support | ✅ Implemented |
-| mcp-proxy | Official tool | SSE only, OpenClaw doesn't support SSE | ❌ Incompatible |
-| Native OpenClaw MCP Client | Best performance | Requires OpenClaw core changes | 🔴 Future |
-| Hermes Agents | Full MCP support | Separate platform, routing complexity | ✅ Available |
+| Approach                   | Pros                | Cons                                    | Status          |
+| -------------------------- | ------------------- | --------------------------------------- | --------------- |
+| **HTTP Bridge**            | Simple, works today | Slow (process spawn), no native support | ✅ Implemented  |
+| mcp-proxy                  | Official tool       | SSE only, OpenClaw doesn't support SSE  | ❌ Incompatible |
+| Native OpenClaw MCP Client | Best performance    | Requires OpenClaw core changes          | 🔴 Future       |
+| Hermes Agents              | Full MCP support    | Separate platform, routing complexity   | ✅ Available    |
 
 ## Architecture Decisions
 

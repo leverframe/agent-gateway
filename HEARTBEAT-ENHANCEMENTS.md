@@ -6,6 +6,7 @@
 ## Summary
 
 Enhanced the Agent Gateway heartbeat monitoring system to collect and display:
+
 1. **RAM Usage** (MB) per agent
 2. **CPU Usage** (%) per agent
 3. **Response Time** (ms) per ping
@@ -14,7 +15,9 @@ Enhanced the Agent Gateway heartbeat monitoring system to collect and display:
 ## Files Modified
 
 ### 1. `src/heartbeat/server.js`
+
 **Changes:**
+
 - Added RAM and CPU extraction from `/health` endpoint response
 - Added history tracking (last 10 data points) for RAM, CPU, and latency
 - Enhanced `/api/status` endpoint with average metrics
@@ -26,7 +29,9 @@ Enhanced the Agent Gateway heartbeat monitoring system to collect and display:
 - Added `/dashboard` route for standalone dashboard
 
 ### 2. Heartbeat collector (now inline in `src/heartbeat/server.js`)
+
 **Changes:**
+
 - Added RAM and CPU extraction from `/health` endpoint response
 - Added history tracking for trends
 - Enhanced Discord alerting with resource warnings:
@@ -35,7 +40,9 @@ Enhanced the Agent Gateway heartbeat monitoring system to collect and display:
 - Enhanced status API with average metrics
 
 ### 3. `public/dashboard.html` (New)
+
 **Features:**
+
 - Standalone dashboard with modern UI
 - Real-time metrics display with progress bars
 - Auto-refresh every 30 seconds
@@ -47,26 +54,28 @@ Enhanced the Agent Gateway heartbeat monitoring system to collect and display:
 - Mobile responsive design
 
 ### 4. `README.md`
+
 **Changes:**
+
 - Added metrics documentation
 - Added API response format example
 - Added threshold reference table
 
 ## Metrics Collected
 
-| Metric | Source | Normal | Warning | Critical |
-|--------|--------|--------|---------|----------|
-| RAM | `memory_used_mb` or `ram` | <350MB | 350-450MB | >450MB |
-| CPU | `cpu_percent` or `cpu` | <60% | 60-80% | >80% |
-| Latency | Ping measurement | <200ms | 200-500ms | >500ms |
+| Metric  | Source                    | Normal | Warning   | Critical |
+| ------- | ------------------------- | ------ | --------- | -------- |
+| RAM     | `memory_used_mb` or `ram` | <350MB | 350-450MB | >450MB   |
+| CPU     | `cpu_percent` or `cpu`    | <60%   | 60-80%    | >80%     |
+| Latency | Ping measurement          | <200ms | 200-500ms | >500ms   |
 
 ## API Endpoints
 
-| Endpoint | Method | Description |
-|----------|--------|-------------|
-| `/` | GET | Dashboard (inline HTML) |
-| `/dashboard` | GET | Standalone dashboard |
-| `/api/status` | GET | JSON status with all metrics |
+| Endpoint      | Method | Description                  |
+| ------------- | ------ | ---------------------------- |
+| `/`           | GET    | Dashboard (inline HTML)      |
+| `/dashboard`  | GET    | Standalone dashboard         |
+| `/api/status` | GET    | JSON status with all metrics |
 
 ## Running
 

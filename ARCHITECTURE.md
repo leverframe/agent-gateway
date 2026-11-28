@@ -38,11 +38,13 @@ A plugin-based gateway that routes messages from any platform (Discord, Slack, T
 ## Components
 
 ### Gateway Service (`discord-gateway/`)
+
 - **Platform Plugins**: Discord, Slack, Telegram, REST API
 - **Router**: Determines which agent handles each message
 - **Message Bus**: Internal routing between plugins and agents
 
 ### Agent Fleet (`agents/`)
+
 - Each agent in isolated Docker container
 - Exposes HTTP API on localhost
 - Registers with Gateway on startup

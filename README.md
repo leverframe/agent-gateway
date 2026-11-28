@@ -8,7 +8,7 @@
 
 Infrastructure for running a fleet of AI agents. Two components:
 
-1. **MCP Bridge** — lets agent platforms that only expose tools (MCP *servers*) also *consume* external MCP tools (Linear, GitHub, anything with a stdio server) through a plain HTTP API. Run it anywhere: localhost, a VPS, a container.
+1. **MCP Bridge** — lets agent platforms that only expose tools (MCP _servers_) also _consume_ external MCP tools (Linear, GitHub, anything with a stdio server) through a plain HTTP API. Run it anywhere: localhost, a VPS, a container.
 2. **Agent Gateway** — plugin-based gateway that routes platform messages (Discord today; Slack/Telegram/API planned) to a fleet of HTTP-addressable agents, plus a heartbeat monitor that watches fleet health and alerts when agents degrade.
 
 No VPN required — every component binds wherever you point it and talks plain HTTP.
@@ -52,10 +52,10 @@ curl -X POST http://localhost:5555/linear/search_issues \
 
 ### Components
 
-| Component | Command | What it does |
-|-----------|---------|--------------|
-| **Gateway** | `npm start` | Discord bot listener, router, and message journal forwarding messages to agent HTTP adapters, with graceful shutdown/drain |
-| **Heartbeat monitor** | `npm run heartbeat` | Polls every agent's `/health` every 30s; dashboard + JSON API on port 3001; Discord alerts on status/resource changes |
+| Component             | Command             | What it does                                                                                                               |
+| --------------------- | ------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| **Gateway**           | `npm start`         | Discord bot listener, router, and message journal forwarding messages to agent HTTP adapters, with graceful shutdown/drain |
+| **Heartbeat monitor** | `npm run heartbeat` | Polls every agent's `/health` every 30s; dashboard + JSON API on port 3001; Discord alerts on status/resource changes      |
 
 ### Quick Start
 

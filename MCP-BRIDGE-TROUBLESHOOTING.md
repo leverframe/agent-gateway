@@ -10,6 +10,7 @@ curl http://localhost:5555/health && \
 ```
 
 Expected output:
+
 ```json
 {"status":"ok","servers":["linear","github"]}
 17
@@ -23,10 +24,12 @@ Expected output:
 ### Service not running
 
 **Symptoms:**
+
 - `curl: (7) Failed to connect`
 - Connection refused
 
 **Diagnosis:**
+
 ```bash
 ssh user@<your-host>
 systemctl --user status mcp-http-wrapper
@@ -35,6 +38,7 @@ systemctl --user status mcp-http-wrapper
 **Solutions:**
 
 1. If service is not found:
+
    ```bash
    # Recreate service file
    cat > ~/.config/systemd/user/mcp-http-wrapper.service << 'EOF'
@@ -59,6 +63,7 @@ systemctl --user status mcp-http-wrapper
    ```
 
 2. If service failed:
+
    ```bash
    # Check logs
    journalctl --user -u mcp-http-wrapper -n 50
@@ -82,10 +87,12 @@ systemctl --user status mcp-http-wrapper
 ### Service crash loops
 
 **Symptoms:**
+
 - Service status shows "Restarting" repeatedly
 - Logs show port binding errors
 
 **Diagnosis:**
+
 ```bash
 journalctl --user -u mcp-http-wrapper -n 100 | grep -i error
 ```
@@ -93,6 +100,7 @@ journalctl --user -u mcp-http-wrapper -n 100 | grep -i error
 **Common causes:**
 
 1. **Port already in use:**
+
    ```bash
    # Find what's using port 5555
    sudo lsof -i:5555
@@ -105,6 +113,7 @@ journalctl --user -u mcp-http-wrapper -n 100 | grep -i error
    ```
 
 2. **Node.js not found:**
+
    ```bash
    # Check node path
    which node
@@ -114,6 +123,7 @@ journalctl --user -u mcp-http-wrapper -n 100 | grep -i error
    ```
 
 3. **Syntax error in the bridge code:**
+
    ```bash
    # Test syntax (from the repo checkout)
    node --check mcp-bridge/src/server.js
@@ -128,10 +138,12 @@ journalctl --user -u mcp-http-wrapper -n 100 | grep -i error
 ### MCP servers not found
 
 **Symptoms:**
+
 - `Error: spawn npx ENOENT`
 - `npx: command not found`
 
 **Diagnosis:**
+
 ```bash
 # Check npx
 which npx
@@ -143,6 +155,7 @@ npx @hatcloud/linear-mcp
 **Solutions:**
 
 1. Install Node.js and npm:
+
    ```bash
    # Ubuntu/Debian
    sudo apt update
@@ -164,11 +177,13 @@ npx @hatcloud/linear-mcp
 ### API key errors
 
 **Symptoms:**
+
 - `Unauthorized`
 - `401`
 - `Invalid API key`
 
 **Diagnosis:**
+
 ```bash
 # Check which env-var names servers.json references (names only, no key values)
 grep -E 'LINEAR_API_KEY|GITHUB_TOKEN' mcp-bridge/servers.json
@@ -177,6 +192,7 @@ grep -E 'LINEAR_API_KEY|GITHUB_TOKEN' mcp-bridge/servers.json
 **Solutions:**
 
 1. Verify Linear API key:
+
    ```bash
    curl -H "Authorization: Bearer lin_api_YOUR_KEY" \
      https://api.linear.app/graphql \
@@ -184,6 +200,7 @@ grep -E 'LINEAR_API_KEY|GITHUB_TOKEN' mcp-bridge/servers.json
    ```
 
 2. Verify GitHub token:
+
    ```bash
    curl -H "Authorization: token gho_YOUR_TOKEN" \
      https://api.github.com/user
@@ -200,11 +217,13 @@ grep -E 'LINEAR_API_KEY|GITHUB_TOKEN' mcp-bridge/servers.json
 ### MCP protocol errors
 
 **Symptoms:**
+
 - `No response`
 - `Timeout`
 - Empty result arrays
 
 **Diagnosis:**
+
 ```bash
 # Test MCP server directly
 cd /tmp
@@ -243,10 +262,12 @@ node test-mcp.js
 ### Cannot connect from remote machine
 
 **Symptoms:**
+
 - `Connection timed out`
 - `No route to host`
 
 **Diagnosis:**
+
 ```bash
 # Check if port is listening
 ss -tlnp | grep 5555
@@ -258,11 +279,13 @@ sudo ufw status
 **Solutions:**
 
 1. Ensure server binds to 0.0.0.0:
+
    ```javascript
    app.listen(PORT, '0.0.0.0', () => { ... });
    ```
 
 2. Configure firewall:
+
    ```bash
    # Allow from your trusted/private network (adjust the CIDR to your network)
    sudo ufw allow from <trusted-cidr> to any port 5555
@@ -272,6 +295,7 @@ sudo ufw status
    ```
 
 3. If running on an overlay/VPN network (e.g., Tailscale), verify the tunnel is up:
+
    ```bash
    # Verify the overlay network is running (example: Tailscale)
    tailscale status
@@ -283,10 +307,12 @@ sudo ufw status
 ### Slow responses
 
 **Symptoms:**
+
 - Requests take 5-10 seconds
 - Frequent timeouts
 
 **Diagnosis:**
+
 ```bash
 # Time the request
 time curl http://localhost:5555/linear/tools
@@ -298,12 +324,14 @@ top
 **Solutions:**
 
 1. Increase timeout:
+
    ```javascript
    // In mcp-bridge/src/mcp-client.js, change RESPONSE_TIMEOUT_MS from 8000 to 15000
    const RESPONSE_TIMEOUT_MS = 15000;
    ```
 
 2. Check network latency:
+
    ```bash
    ping <your-host>
    ```
@@ -320,10 +348,12 @@ top
 ### Skill not loading
 
 **Symptoms:**
+
 - Agent says "I don't have access to MCP tools"
 - Tools not available
 
 **Diagnosis:**
+
 ```bash
 # Check skill exists
 ls -la ~/.openclaw-<agent-name>/skills/mcp-tools/
@@ -335,12 +365,14 @@ grep -A5 mcp-tools ~/.openclaw-<agent-name>/openclaw.json
 **Solutions:**
 
 1. Create skill if missing:
+
    ```bash
    mkdir -p ~/.openclaw-<agent-name>/skills/mcp-tools
    # Create SKILL.md (see deployment guide)
    ```
 
 2. Enable in config:
+
    ```bash
    vim ~/.openclaw-<agent-name>/openclaw.json
    # Add: "mcp-tools": {"enabled": true}
@@ -354,10 +386,12 @@ grep -A5 mcp-tools ~/.openclaw-<agent-name>/openclaw.json
 ### Agent returns curl errors
 
 **Symptoms:**
+
 - Agent says "curl: command not found"
 - "No such file or directory"
 
 **Diagnosis:**
+
 ```bash
 # Check if curl is available
 which curl
@@ -369,6 +403,7 @@ curl http://localhost:5555/health
 **Solutions:**
 
 1. Install curl:
+
    ```bash
    sudo apt install curl
    ```
@@ -383,10 +418,12 @@ curl http://localhost:5555/health
 ### Empty or malformed responses
 
 **Symptoms:**
+
 - `.result` is undefined
 - `.content[0].text` is not valid JSON
 
 **Diagnosis:**
+
 ```bash
 # Raw response
 curl -X POST http://localhost:5555/linear/list_issues \
@@ -402,6 +439,7 @@ curl -X POST http://localhost:5555/linear/list_issues \
 **Common issues:**
 
 1. **MCP server returned error:**
+
    ```json
    {
      "error": {
@@ -410,6 +448,7 @@ curl -X POST http://localhost:5555/linear/list_issues \
      }
    }
    ```
+
    - Check tool name spelling
    - Verify MCP server supports the tool
 
@@ -428,6 +467,7 @@ curl -X POST http://localhost:5555/linear/list_issues \
 ### High memory usage
 
 **Diagnosis:**
+
 ```bash
 ps aux | grep node | grep mcp-bridge
 ```
@@ -435,6 +475,7 @@ ps aux | grep node | grep mcp-bridge
 **Solutions:**
 
 1. Add memory limits to systemd service:
+
    ```ini
    [Service]
    MemoryMax=100M
@@ -449,6 +490,7 @@ ps aux | grep node | grep mcp-bridge
 ### Slow response times
 
 **Diagnosis:**
+
 ```bash
 # Measure response time
 time curl -X POST http://localhost:5555/linear/list_issues \
@@ -472,20 +514,20 @@ Add to `mcp-bridge/src/server.js` (local to your checkout):
 ```javascript
 app.use((req, res, next) => {
   console.log(`${new Date().toISOString()} ${req.method} ${req.path}`);
-  console.log('Body:', JSON.stringify(req.body));
+  console.log("Body:", JSON.stringify(req.body));
   next();
 });
 ```
 
 ### Common log patterns
 
-| Log entry | Meaning | Action |
-|-----------|---------|--------|
-| `EADDRINUSE` | Port already in use | Kill conflicting process |
-| `ENOENT npx` | npx not found | Install Node.js/npm |
-| `Timeout` | MCP server slow/no response | Increase timeout |
-| `Unauthorized` | Invalid API key | Rotate API keys |
-| `spawn ENOENT` | Command not found | Install MCP server |
+| Log entry      | Meaning                     | Action                   |
+| -------------- | --------------------------- | ------------------------ |
+| `EADDRINUSE`   | Port already in use         | Kill conflicting process |
+| `ENOENT npx`   | npx not found               | Install Node.js/npm      |
+| `Timeout`      | MCP server slow/no response | Increase timeout         |
+| `Unauthorized` | Invalid API key             | Rotate API keys          |
+| `spawn ENOENT` | Command not found           | Install MCP server       |
 
 ---
 

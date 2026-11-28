@@ -39,6 +39,7 @@ bash scripts/deploy-heartbeat.sh user@<your-host>
 This deploys to the target host over SSH. Dashboard: http://<your-host>:3001
 
 **Optional:** Add Discord webhook for alerts:
+
 ```bash
 ssh user@<your-host> "sudo nano /opt/heartbeat-collector/.env"
 # Add: HEARTBEAT_WEBHOOK_URL=https://discord.com/api/webhooks/...
@@ -121,11 +122,11 @@ curl http://<agent-host>:19793/health
 
 Adapter ports are derived from each agent's OpenClaw gateway port: **adapter = OpenClaw port + 1000**. Agents run wherever your fleet runs — the gateway only needs to reach each agent's host over the network.
 
-| Agent | Host | OpenClaw | Adapter |
-|-------|------|----------|---------|
-| agent-a | <host-a> | 18790 | 19790 |
-| agent-b | <host-a> | 18791 | 19791 |
-| agent-c | <host-b> | 18790 | 19790 |
-| agent-d | <host-b> | 18793 | 19793 |
+| Agent   | Host     | OpenClaw | Adapter |
+| ------- | -------- | -------- | ------- |
+| agent-a | <host-a> | 18790    | 19790   |
+| agent-b | <host-a> | 18791    | 19791   |
+| agent-c | <host-b> | 18790    | 19790   |
+| agent-d | <host-b> | 18793    | 19793   |
 
 Pick any free OpenClaw port per host; the adapter port follows automatically.
