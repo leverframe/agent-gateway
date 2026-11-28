@@ -1,6 +1,6 @@
 /**
  * Tests for MessageJournal (restart safety) and Router drain.
- * Run: node --test test/
+ * Run: node --test test/*.test.js
  */
 
 import { test } from 'node:test';

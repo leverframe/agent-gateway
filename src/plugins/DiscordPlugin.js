@@ -106,7 +106,7 @@ export default class DiscordPlugin {
   }
 
   _parseTarget(message) {
-    const { mentionPrefix, defaultAgent } = this.router.config.routing;
+    const { mentionPrefix } = this.router.config.routing;
 
     // Check for plain @agent format (e.g., "@lucy hello")
     const textMatch = message.content.match(new RegExp(`^${mentionPrefix}(\\w+)`, 'i'));
@@ -117,34 +117,18 @@ export default class DiscordPlugin {
     // Check for Discord user mention (<@USER_ID>)
     const mentionMatch = message.content.match(/<@!?(\d+)>/);
     if (mentionMatch) {
-      // Try to resolve user to agent name
+      // Try to resolve user to agent name (Discord username == agent name)
       const mentionedUser = message.mentions.users.get(mentionMatch[1]);
       if (mentionedUser) {
         const username = mentionedUser.username.toLowerCase();
-        // Map Discord username to agent name
-        const agentMap = {
-          'lucy': 'lucy',
-          'angela': 'angela',
-          'cameron': 'cameron',
-          'rooney': 'rooney',
-          'peggy': 'peggy',
-          'darlene': 'darlene',
-          'donna': 'donna',
-          'kate': 'kate',
-          'miranda': 'miranda',
-          'wendy': 'wendy',
-          'andy': 'andy',
-          'jessica': 'jessica',
-          'clifford': 'clifford',
-        };
-        if (agentMap[username]) {
-          return agentMap[username];
+        if (this.router.agents.has(username)) {
+          return username;
         }
       }
     }
 
-    // Default agent
-    return defaultAgent;
+    // Default agent (may be null when no fleet is configured)
+    return this.router.defaultAgent;
   }
 
   async start() {

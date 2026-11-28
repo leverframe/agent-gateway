@@ -1,12 +1,33 @@
 /**
  * Gateway Configuration
- * Loaded from environment variables
+ * Loaded from environment variables. Agent fleets are supplied by the
+ * operator via AGENTS_JSON / agents.json (gateway routing) and
+ * HEARTBEAT_AGENTS_JSON / heartbeat-agents.json (heartbeat monitoring) —
+ * no machine topology is hardcoded here. See *.example.json.
  */
+
+import fs from 'node:fs';
+
+export function loadAgentList(envVar, filePath) {
+  const raw = process.env[envVar];
+  if (raw) {
+    try {
+      return JSON.parse(raw);
+    } catch (err) {
+      console.warn(`[config] ${envVar} is not valid JSON (${err.message}); falling back to ${filePath}`);
+    }
+  }
+  try {
+    return JSON.parse(fs.readFileSync(filePath, 'utf8'));
+  } catch {
+    return [];
+  }
+}
 
 export default {
   // Gateway
   port: parseInt(process.env.GATEWAY_PORT || '3000'),
-  host: process.env.GATEWAY_HOST || '0.0.0.0', // Bind to all interfaces on Tailscale
+  host: process.env.GATEWAY_HOST || '0.0.0.0',
 
   // Discord
   discord: {
@@ -25,26 +46,18 @@ export default {
   // mid-turn. Supports Discord webhook URLs (JSON) and ntfy (plain body).
   alertWebhookUrl: process.env.ALERT_WEBHOOK_URL || '',
 
-  // Agents Fleet (ports are adapter ports: OpenClaw port + 1000)
-  agents: [
-    { name: 'angela', host: '100.115.150.19', port: 19790 },
-    { name: 'cameron', host: '100.115.150.19', port: 19793 },
-    { name: 'lucy', host: '100.115.150.19', port: 19792 },
-    { name: 'rooney', host: '100.115.150.19', port: 19791 },
-    { name: 'darlene', host: '100.116.218.123', port: 19790 },
-    { name: 'donna', host: '100.116.218.123', port: 19791 },
-    { name: 'kate', host: '100.116.218.123', port: 19792 },
-    { name: 'miranda', host: '100.116.218.123', port: 19793 },
-    { name: 'andy', host: '100.115.19.121', port: 19891 },
-    { name: 'jessica', host: '100.115.19.121', port: 19892 },
-    { name: 'peggy', host: '100.115.19.121', port: 19894 },
-    { name: 'wendy', host: '100.115.19.121', port: 19893 },
-    { name: 'clifford', host: '100.96.24.76', port: 19897 },
-  ],
+  // Agent fleet for message routing. Each entry: { name, host, port }.
+  // Supply via AGENTS_JSON (inline JSON, good for Docker) or agents.json
+  // (file, good for bare-metal runs).
+  agents: loadAgentList('AGENTS_JSON', 'agents.json'),
+
+  // Agent fleet for the heartbeat monitor ({ name, host, port } pointing at
+  // each agent's /health endpoint).
+  heartbeatAgents: loadAgentList('HEARTBEAT_AGENTS_JSON', 'heartbeat-agents.json'),
 
   // Routing
   routing: {
-    defaultAgent: 'peggy',
+    defaultAgent: process.env.DEFAULT_AGENT || '',
     mentionPrefix: '@',
   },
 };

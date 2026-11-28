@@ -1,0 +1,81 @@
+/**
+ * Tests for config agent-list loading (env/file, no hardcoded fleet) and
+ * Router default-agent resolution.
+ * Run: node --test test/*.test.js
+ */
+
+import { test, beforeEach, afterEach } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+import { loadAgentList } from '../src/config.js';
+import Router from '../src/router/Router.js';
+
+beforeEach(() => {
+  process.chdir(fs.mkdtempSync(path.join(os.tmpdir(), 'agent-gateway-config-')));
+});
+
+afterEach(() => {
+  delete process.env.AGENTS_JSON;
+  delete process.env.HEARTBEAT_AGENTS_JSON;
+  delete process.env.DEFAULT_AGENT;
+});
+
+function makeConfig(agentOverrides = {}) {
+  return {
+    agents: [
+      { name: 'peggy', host: 'localhost', port: 8080 },
+      { name: 'lucy', host: 'localhost', port: 8081 },
+    ],
+    routing: { defaultAgent: '', mentionPrefix: '@' },
+    ...agentOverrides,
+  };
+}
+
+test('loadAgentList: env JSON wins', () => {
+  process.env.AGENTS_JSON = '[{"name":"envagent","host":"localhost","port":9000}]';
+  fs.writeFileSync('agents.json', '[{"name":"fileagent","host":"localhost","port":9001}]');
+  const agents = loadAgentList('AGENTS_JSON', 'agents.json');
+  assert.deepEqual(agents, [{ name: 'envagent', host: 'localhost', port: 9000 }]);
+});
+
+test('loadAgentList: falls back to file when env unset', () => {
+  fs.writeFileSync('agents.json', '[{"name":"fileagent","host":"localhost","port":9001}]');
+  const agents = loadAgentList('AGENTS_JSON', 'agents.json');
+  assert.equal(agents[0].name, 'fileagent');
+});
+
+test('loadAgentList: empty array when neither env nor file present', () => {
+  assert.deepEqual(loadAgentList('AGENTS_JSON', 'agents.json'), []);
+});
+
+test('loadAgentList: invalid env JSON falls back to file', () => {
+  process.env.AGENTS_JSON = 'not json';
+  fs.writeFileSync('agents.json', '[{"name":"fileagent","host":"localhost","port":9001}]');
+  const agents = loadAgentList('AGENTS_JSON', 'agents.json');
+  assert.equal(agents[0].name, 'fileagent');
+});
+
+test('Router: configured defaultAgent wins when registered', () => {
+  const config = makeConfig({ routing: { defaultAgent: 'lucy', mentionPrefix: '@' } });
+  const router = new Router(config);
+  assert.equal(router.defaultAgent, 'lucy');
+});
+
+test('Router: unregistered defaultAgent falls back to first agent', () => {
+  const config = makeConfig({ routing: { defaultAgent: 'ghost', mentionPrefix: '@' } });
+  const router = new Router(config);
+  assert.equal(router.defaultAgent, 'peggy');
+});
+
+test('Router: empty DEFAULT_AGENT defaults to first agent', () => {
+  const router = new Router(makeConfig());
+  assert.equal(router.defaultAgent, 'peggy');
+});
+
+test('Router: empty fleet yields null defaultAgent', () => {
+  const router = new Router({ agents: [], routing: { defaultAgent: '', mentionPrefix: '@' } });
+  assert.equal(router.defaultAgent, null);
+});

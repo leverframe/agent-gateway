@@ -3,30 +3,18 @@ import express from 'express';
 import path from 'path';
 import { fileURLToPath } from 'url';
 
+import config from '../config.js';
+
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
-// STATIC PORT MAP from systemd --port flags (source of truth)
-const AGENTS = [
-  // userve1 (100.116.218.123)
-  { name: 'Darlene', host: '100.116.218.123', port: 18789 },
-  { name: 'Donna', host: '100.116.218.123', port: 18792 },
-  { name: 'Kate', host: '100.116.218.123', port: 18790 },
-  { name: 'Scully', host: '100.116.218.123', port: 18791 },
-  { name: 'Trinity', host: '100.116.218.123', port: 18795 },
-  // userve2 (100.115.150.19)
-  { name: 'Angela', host: '100.115.150.19', port: 18789 },
-  { name: 'Cameron', host: '100.115.150.19', port: 18790 },
-  { name: 'CJ', host: '100.115.150.19', port: 18794 },
-  { name: 'Ada', host: '100.115.150.19', port: 18792 },
-  { name: 'Lucy', host: '100.115.150.19', port: 18793 },
-  // uservem3 (100.115.19.121)
-  { name: 'Andy', host: '100.115.19.121', port: 18789 },
-  { name: 'Jessica', host: '100.115.19.121', port: 18790 },
-  { name: 'Peggy', host: '100.115.19.121', port: 18792 },
-  { name: 'Wendy', host: '100.115.19.121', port: 18791 },
-  // uservem4 (100.96.24.76)
-  { name: 'Clifford', host: '100.96.24.76', port: 18797 },
-];
+// Fleet map from HEARTBEAT_AGENTS_JSON / heartbeat-agents.json
+const AGENTS = config.heartbeatAgents;
+if (AGENTS.length === 0) {
+  console.warn(
+    '[heartbeat] No agents configured. Set HEARTBEAT_AGENTS_JSON or create ' +
+    'heartbeat-agents.json (see heartbeat-agents.example.json).'
+  );
+}
 
 const agentStatus = new Map();
 AGENTS.forEach(a => agentStatus.set(a.name, { ...a, status: 'unknown', lastSeen: null, consecutiveFails: 0, latency: 0, ram: null, cpu: null }));
@@ -69,8 +57,9 @@ async function checkAll() {
 }
 
 function sendWebhook(msg) {
-  if (!process.env.WEBHOOK_URL) return;
-  fetch(process.env.WEBHOOK_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ content: msg }) }).catch(() => {});
+  const url = process.env.HEARTBEAT_WEBHOOK_URL || process.env.WEBHOOK_URL;
+  if (!url) return;
+  fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ content: msg }) }).catch(() => {});
 }
 
 const app = express();
@@ -219,7 +208,8 @@ app.get('/dashboard', (req, res) => {
   res.sendFile(path.join(__dirname, '../../public/dashboard.html'));
 });
 
-app.listen(3001, '0.0.0.0', () => console.log('Heartbeat on :3001'));
+const port = parseInt(process.env.HEARTBEAT_PORT || '3001');
+app.listen(port, '0.0.0.0', () => console.log(`Heartbeat on :${port}`));
 
 cron.schedule('*/30 * * * * *', async () => {
   const results = await checkAll();

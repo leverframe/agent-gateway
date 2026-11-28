@@ -19,6 +19,13 @@ export default class Router {
       const client = new AgentClient(agentConfig);
       this.agents.set(agentConfig.name, client);
     }
+
+    // Resolve the default agent: the configured one if registered, else the
+    // first registered agent, else null (fleet empty / unconfigured).
+    const configured = config.routing?.defaultAgent;
+    this.defaultAgent = configured && this.agents.has(configured)
+      ? configured
+      : (config.agents[0]?.name ?? null);
   }
 
   async routeMessage(message) {

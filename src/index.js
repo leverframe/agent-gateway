@@ -5,7 +5,8 @@ import 'dotenv/config';
  * Agent Gateway - Main Entry Point
  *
  * Routes messages from platforms (Discord, Slack, etc.) to AI agents
- * All running behind Tailscale for private network security
+ * Network placement (VPN, LAN, localhost) is the operator's choice —
+ * everything talks plain HTTP.
  */
 
 import Gateway from './gateway/Gateway.js';

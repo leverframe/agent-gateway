@@ -55,17 +55,8 @@ SERVICE
 EOF
 }
 
-# Deploy to userve2 (Angela, Cameron, Lucy, Rooney)
-# deploy_adapter "netadmin" "100.115.150.19" "angela" "18790" "$ANGELA_TOKEN" ""
-
-# Deploy to userve1 (Darlene, Donna, Kate, Miranda)
-# deploy_adapter "netadmin" "100.116.218.123" "darlene" "18790" "$DARLENE_TOKEN" ""
-
-# Deploy to uservem3 (Andy, Jessica, Peggy, Wendy)
-# deploy_adapter "landlord" "100.115.19.121" "peggy" "18794" "$PEGGY_TOKEN" ""
-
-# Deploy to uservem4 (Clifford)
-# deploy_adapter "netadmin" "100.96.24.76" "clifford" "18797" "$CLIFFORD_TOKEN" ""
+# Deploy adapters — one deploy_adapter call per agent. Fill in for your fleet:
+# deploy_adapter "<ssh-user>" "<host>" "<agent-name>" "<openclaw-port>" "$AGENT_TOKEN" ""
 
 echo "Adapter deployment complete"
-echo "Note: Uncomment and fill in tokens above for actual deployment"
+echo "Note: Uncomment and fill in targets above for actual deployment"
