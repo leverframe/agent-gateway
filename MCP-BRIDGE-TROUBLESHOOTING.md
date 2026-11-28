@@ -5,13 +5,13 @@
 ```bash
 # Run full diagnostic
 curl http://localhost:5555/health && \
-  curl http://localhost:5555/linear/teams | jq '.result.tools | length' && \
+  curl http://localhost:5555/linear/tools | jq '.result.tools | length' && \
   curl http://localhost:5555/github/tools | jq '.result.tools | length'
 ```
 
 Expected output:
 ```json
-{"status":"ok","v":4}
+{"status":"ok","servers":["linear","github"]}
 17
 2
 ```
@@ -113,13 +113,12 @@ journalctl --user -u mcp-http-wrapper -n 100 | grep -i error
    # Use full path: /usr/bin/node or $(which node)
    ```
 
-3. **Syntax error in server.js:**
+3. **Syntax error in the bridge code:**
    ```bash
-   # Test syntax
-   node -c ~/mcp-http-wrapper/server.js
+   # Test syntax (from the repo checkout)
+   node --check mcp-bridge/src/server.js
 
-   # If error, edit and fix
-   vim ~/mcp-http-wrapper/server.js
+   # If error, fix or update your checkout of the package
    ```
 
 ---
@@ -171,9 +170,8 @@ npx @hatcloud/linear-mcp
 
 **Diagnosis:**
 ```bash
-# Check API key in server.js
-grep LINEAR_API_KEY ~/mcp-http-wrapper/server.js
-grep GITHUB_TOKEN ~/mcp-http-wrapper/server.js
+# Check which env-var names servers.json references (names only, no key values)
+grep -E 'LINEAR_API_KEY|GITHUB_TOKEN' mcp-bridge/servers.json
 ```
 
 **Solutions:**
@@ -191,10 +189,11 @@ grep GITHUB_TOKEN ~/mcp-http-wrapper/server.js
      https://api.github.com/user
    ```
 
-3. Update keys in server.js:
+3. Update keys in the bridge's environment:
    ```bash
-   vim ~/mcp-http-wrapper/server.js
-   # Update LINEAR_API_KEY and GITHUB_TOKEN
+   export LINEAR_API_KEY=<new-key>
+   export GITHUB_TOKEN=<new-token>
+   # (update servers.json too if the env-var names changed)
    systemctl --user restart mcp-http-wrapper
    ```
 
@@ -228,8 +227,8 @@ node test-mcp.js
 **Common issues:**
 
 1. **Missing `notifications/initialized`:**
-   - Ensure server.js sends this notification after initialize
-   - Add 500ms delay between initialize and initialized
+   - The `mcp-bridge` package sends this notification automatically after initialize — verify you're calling through the bridge, not a hand-rolled client
+   - If testing a raw MCP client, add a delay between initialize and initialized
 
 2. **Timeout too short:**
    - Increase timeout in callMCPServer function (8000ms → 15000ms)
@@ -290,7 +289,7 @@ sudo ufw status
 **Diagnosis:**
 ```bash
 # Time the request
-time curl http://localhost:5555/linear/teams
+time curl http://localhost:5555/linear/tools
 
 # Check system resources
 top
@@ -300,8 +299,8 @@ top
 
 1. Increase timeout:
    ```javascript
-   // In server.js, change timeout from 8000 to 15000
-   const timer = setTimeout(() => { ... }, 15000);
+   // In mcp-bridge/src/mcp-client.js, change RESPONSE_TIMEOUT_MS from 8000 to 15000
+   const RESPONSE_TIMEOUT_MS = 15000;
    ```
 
 2. Check network latency:
@@ -430,7 +429,7 @@ curl -X POST http://localhost:5555/linear/list_issues \
 
 **Diagnosis:**
 ```bash
-ps aux | grep node | grep mcp-http-wrapper
+ps aux | grep node | grep mcp-bridge
 ```
 
 **Solutions:**
@@ -468,7 +467,7 @@ time curl -X POST http://localhost:5555/linear/list_issues \
 
 ### Enable debug logging
 
-Add to server.js:
+Add to `mcp-bridge/src/server.js` (local to your checkout):
 
 ```javascript
 app.use((req, res, next) => {
@@ -514,7 +513,7 @@ npx github-mcp --version
 
 # Test response
 curl -v http://localhost:5555/health
-curl -v http://localhost:5555/linear/teams 2>&1 | head -50
+curl -v http://localhost:5555/linear/tools 2>&1 | head -50
 ```
 
 ### Useful commands
@@ -536,7 +535,7 @@ echo -e "\n=== Health Check ==="
 curl -s http://localhost:5555/health
 
 echo -e "\n=== Linear Tools Count ==="
-curl -s http://localhost:5555/linear/teams | jq '.result.tools | length'
+curl -s http://localhost:5555/linear/tools | jq '.result.tools | length'
 
 echo -e "\n=== Process Info ==="
 ps aux | grep -E 'node.*mcp|5555' | grep -v grep
@@ -560,8 +559,8 @@ systemctl --user stop mcp-http-wrapper
 pkill -f "mcp-http-wrapper"
 sudo lsof -ti:5555 | xargs -r kill -9
 
-# Reinstall dependencies
-cd ~/mcp-http-wrapper
+# Reinstall dependencies (from the repo checkout)
+cd mcp-bridge
 rm -rf node_modules package-lock.json
 npm install
 

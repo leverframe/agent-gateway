@@ -165,7 +165,7 @@ You have access to Linear and GitHub MCP tools via HTTP bridge at http://<bridge
 
 \`\`\`bash
 # List all Linear tools
-curl -s http://<bridge-host>:5555/linear/teams | jq '.result.tools[].name'
+curl -s http://<bridge-host>:5555/linear/tools | jq '.result.tools[].name'
 
 # Call any Linear tool
 curl -s -X POST http://<bridge-host>:5555/linear/call \\
@@ -241,7 +241,7 @@ killall openclaw && openclaw gateway start
 curl http://localhost:5555/health
 
 # Linear tools count
-curl http://localhost:5555/linear/teams | jq '.result.tools | length'
+curl http://localhost:5555/linear/tools | jq '.result.tools | length'
 
 # Search issues
 curl -X POST http://localhost:5555/linear/search_issues \

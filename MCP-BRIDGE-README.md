@@ -4,7 +4,7 @@
 **Version:** 4.0
 **Deployable:** Anywhere — redeploy on any Linux host via the [Deployment Guide](./MCP-BRIDGE-DEPLOY.md)
 
-The bridge is not tied to any particular machine: it is a single-file Node.js service (see `server.js` in the deployment guide) that you can stand up on any Linux host reachable from your agents. A previous production deployment ran on a host that has since been retired; the reference code and docs here are the current source of truth for redeploying it.
+The bridge is not tied to any particular machine: it is a small Node.js service — see [`mcp-bridge/`](./mcp-bridge/) — that you can stand up on any Linux host reachable from your agents. A previous production deployment ran on a host that has since been retired; the reference code and docs here are the current source of truth for redeploying it.
 
 ## What is this?
 
@@ -41,7 +41,7 @@ Use any OpenClaw agent with the `mcp-tools` skill enabled:
 curl http://localhost:5555/health
 
 # List all Linear tools
-curl http://localhost:5555/linear/teams | jq '.result.tools[].name'
+curl http://localhost:5555/linear/tools | jq '.result.tools[].name'
 
 # Search Linear issues
 curl -X POST http://localhost:5555/linear/search_issues \
@@ -59,7 +59,7 @@ curl -X POST http://localhost:5555/linear/create_issue \
 
 | Component | Location | Status |
 |-----------|----------|--------|
-| HTTP Wrapper | Any Linux host (port 5555) | Reference implementation (`server.js` in deploy guide) |
+| HTTP Wrapper | Any Linux host (port 5555) | Reference implementation — [`mcp-bridge/`](./mcp-bridge/) package |
 | Linear MCP | @hatcloud/linear-mcp | ✅ 17 tools |
 | GitHub MCP | github-mcp | ✅ 2+ tools |
 | Agent Skill | ~/.openclaw-<agent-name>/skills/mcp-tools/ | Template in deploy guide |
@@ -160,10 +160,10 @@ agent-gateway/
 
 ### Server Files (bridge host)
 ```
-~/mcp-http-wrapper/
-├── server.js                         # Main HTTP wrapper (Express)
-├── package.json                      # Dependencies
-└── package-lock.json
+<path-to-checkout>/mcp-bridge/        # the runnable package (npm install && npm start)
+├── src/                              # bridge code (server.js is the entry point)
+├── servers.json                      # your server config — never committed (gitignored)
+└── package.json
 
 ~/.config/systemd/user/
 └── mcp-http-wrapper.service          # Systemd service
@@ -203,7 +203,7 @@ GET /health
 
 ### Linear
 ```
-GET  /linear/teams          # List all Linear tools
+GET  /linear/tools          # List all Linear tools
 POST /linear/call           # Call any Linear tool
 POST /linear/:tool          # Call specific Linear tool
 ```
@@ -226,7 +226,7 @@ See [MCP-BRIDGE-API.md](./MCP-BRIDGE-API.md) for complete API documentation.
 | API Key Storage | Plaintext | On secured server |
 | Access Control | Network-level | Firewall / network ACLs |
 
-**Credentials stored in:** `~/mcp-http-wrapper/server.js`
+**Credentials live in env vars** (`LINEAR_API_KEY` / `GITHUB_TOKEN`) referenced from `servers.json` — never committed (`mcp-bridge/servers.json` is gitignored)
 
 ## Performance
 
@@ -258,7 +258,7 @@ See [MCP-BRIDGE-TROUBLESHOOTING.md](./MCP-BRIDGE-TROUBLESHOOTING.md) for:
 Quick diagnostic:
 ```bash
 curl http://localhost:5555/health && \
-  curl http://localhost:5555/linear/teams | jq '.result.tools | length' && \
+  curl http://localhost:5555/linear/tools | jq '.result.tools | length' && \
   curl http://localhost:5555/github/tools | jq '.result.tools | length'
 ```
 
@@ -275,11 +275,9 @@ curl http://localhost:5555/health && \
 
 To add a new MCP server:
 
-1. Install the MCP server: `npm install -g @modelcontextprotocol/server-name`
-2. Get API credentials
-3. Add to CONFIG in `server.js`
-4. Add endpoints for the new server
-5. Restart service: `systemctl --user restart mcp-http-wrapper`
+1. Get API credentials
+2. Add an entry to `mcp-bridge/servers.json` (see "Adding a server" in [mcp-bridge/README.md](./mcp-bridge/README.md)) — endpoints are exposed automatically
+3. Restart service: `systemctl --user restart mcp-http-wrapper`
 
 See [Deployment Guide](./MCP-BRIDGE-DEPLOY.md) for detailed instructions.
 
