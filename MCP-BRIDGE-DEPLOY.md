@@ -28,201 +28,54 @@
 5. Select scopes: Issues, Repositories (read/write)
 6. Copy the token (starts with `github_pat_` or `gho_`)
 
-## Step 2: Create Project Directory
+## Step 2: Log In to the Host
 
 ```bash
 ssh user@<your-host>
-mkdir -p ~/mcp-http-wrapper
-cd ~/mcp-http-wrapper
 ```
+
+No directory setup needed — the clone in Step 4 creates everything.
 
 ## Step 3: Install Dependencies
 
+Nothing to install by hand — the bridge spawns each MCP server via `npx` per
+call, and `npm install` inside `mcp-bridge/` (Step 4) pulls the bridge's own
+dependencies.
+
+## Step 4: Get the bridge code
+
+The bridge is a real package in this repo:
+
 ```bash
-npm init -y
-npm install express
+git clone https://github.com/leverframe/agent-gateway.git
+cd agent-gateway/mcp-bridge
+npm install
+cp servers.example.json servers.json
 ```
 
-## Step 4: Create Server Code
+Edit `servers.json`: keep the servers you want, set env-var names for keys
+(`"$LINEAR_API_KEY"` reads `LINEAR_API_KEY` from the process environment —
+never put literal keys in `servers.json`). Export the keys before starting:
 
-Create `server.js`:
-
-```javascript
-import express from 'express';
-import { spawn } from 'child_process';
-
-const app = express();
-app.use(express.json());
-
-const CONFIG = {
-  linear: {
-    command: 'npx',
-    args: ['@hatcloud/linear-mcp'],
-    env: { LINEAR_API_KEY: 'lin_api_YOUR_KEY_HERE' }
-  },
-  github: {
-    command: 'npx',
-    args: ['github-mcp', 'stdio'],
-    env: { GITHUB_TOKEN: 'gho_YOUR_TOKEN_HERE' }
-  }
-};
-
-async function callMCPServer(server, method, params = {}) {
-  const config = CONFIG[server];
-  const proc = spawn(config.command, config.args, {
-    env: { ...process.env, ...config.env },
-    timeout: 15000
-  });
-
-  const responses = [];
-
-  proc.stdout.on('data', (data) => {
-    const lines = data.toString().split('\n').filter(line => line.trim());
-    for (const line of lines) {
-      try {
-        const obj = JSON.parse(line);
-        responses.push(obj);
-      } catch (e) {}
-    }
-  });
-
-  // MCP Protocol handshake
-  proc.stdin.write(JSON.stringify({
-    jsonrpc: '2.0',
-    id: 1,
-    method: 'initialize',
-    params: {
-      protocolVersion: '2024-11-05',
-      capabilities: {},
-      clientInfo: { name: 'mcp-http-wrapper', version: '1.0.0' }
-    }
-  }) + '\n');
-
-  await new Promise(r => setTimeout(r, 500));
-
-  proc.stdin.write(JSON.stringify({
-    jsonrpc: '2.0',
-    method: 'notifications/initialized'
-  }) + '\n');
-
-  await new Promise(r => setTimeout(r, 200));
-
-  proc.stdin.write(JSON.stringify({
-    jsonrpc: '2.0',
-    id: 2,
-    method,
-    params
-  }) + '\n');
-
-  return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => {
-      proc.kill();
-      resolve(responses.length > 0 ? responses[responses.length - 1] : { error: 'timeout' });
-    }, 8000);
-
-    proc.on('close', () => {
-      clearTimeout(timer);
-      if (responses.length > 0) {
-        resolve(responses[responses.length - 1]);
-      } else {
-        reject(new Error('No response'));
-      }
-    });
-  });
-}
-
-// Linear endpoints
-app.get('/linear/teams', async (req, res) => {
-  try {
-    const result = await callMCPServer('linear', 'tools/list');
-    res.json(result);
-  } catch (e) {
-    res.status(500).json({ error: e.message });
-  }
-});
-
-app.post('/linear/call', async (req, res) => {
-  try {
-    const result = await callMCPServer('linear', 'tools/call', {
-      name: req.body.tool,
-      arguments: req.body.args || {}
-    });
-    res.json(result);
-  } catch (e) {
-    res.status(500).json({ error: e.message });
-  }
-});
-
-app.post('/linear/:tool', async (req, res) => {
-  try {
-    const result = await callMCPServer('linear', 'tools/call', {
-      name: req.params.tool,
-      arguments: req.body || {}
-    });
-    res.json(result);
-  } catch (e) {
-    res.status(500).json({ error: e.message });
-  }
-});
-
-// GitHub endpoints
-app.get('/github/tools', async (req, res) => {
-  try {
-    const result = await callMCPServer('github', 'tools/list');
-    res.json(result);
-  } catch (e) {
-    res.status(500).json({ error: e.message });
-  }
-});
-
-app.post('/github/call', async (req, res) => {
-  try {
-    const result = await callMCPServer('github', 'tools/call', {
-      name: req.body.tool,
-      arguments: req.body.args || {}
-    });
-    res.json(result);
-  } catch (e) {
-    res.status(500).json({ error: e.message });
-  }
-});
-
-app.post('/github/:tool', async (req, res) => {
-  try {
-    const result = await callMCPServer('github', 'tools/call', {
-      name: req.params.tool,
-      arguments: req.body || {}
-    });
-    res.json(result);
-  } catch (e) {
-    res.status(500).json({ error: e.message });
-  }
-});
-
-app.get('/health', (req, res) => res.json({ status: 'ok', v: 4 }));
-
-const PORT = 5555;
-app.listen(PORT, '0.0.0.0', () => {
-  console.log(`MCP HTTP Wrapper v4 running on port ${PORT}`);
-});
+```bash
+export LINEAR_API_KEY=lin_api_...
+export GITHUB_TOKEN=gho_...
 ```
-
-**IMPORTANT:** Replace `lin_api_YOUR_KEY_HERE` and `gho_YOUR_TOKEN_HERE` with your actual keys.
 
 ## Step 5: Test Manually
 
 ```bash
-# Start the server
-node server.js
+# From the mcp-bridge directory
+npm start
 
 # In another terminal, test it
 curl http://localhost:5555/health
-curl http://localhost:5555/linear/teams | jq '.result.tools | length'
+curl http://localhost:5555/linear/tools | jq '.result.tools | length'
 ```
 
 Expected output:
 ```json
-{"status":"ok","v":4}
+{"status":"ok","servers":["linear","github"]}
 17
 ```
 
@@ -237,8 +90,8 @@ After=network.target
 
 [Service]
 Type=simple
-WorkingDirectory=%h/mcp-http-wrapper
-ExecStart=/usr/bin/node %h/mcp-http-wrapper/server.js
+WorkingDirectory=%h/agent-gateway/mcp-bridge
+ExecStart=/usr/bin/node %h/agent-gateway/mcp-bridge/src/server.js
 Restart=always
 RestartSec=5
 StandardOutput=journal
@@ -312,7 +165,7 @@ You have access to Linear and GitHub MCP tools via HTTP bridge at http://<bridge
 
 \`\`\`bash
 # List all Linear tools
-curl -s http://<bridge-host>:5555/linear/teams | jq '.result.tools[].name'
+curl -s http://<bridge-host>:5555/linear/tools | jq '.result.tools[].name'
 
 # Call any Linear tool
 curl -s -X POST http://<bridge-host>:5555/linear/call \\
@@ -388,7 +241,7 @@ killall openclaw && openclaw gateway start
 curl http://localhost:5555/health
 
 # Linear tools count
-curl http://localhost:5555/linear/teams | jq '.result.tools | length'
+curl http://localhost:5555/linear/tools | jq '.result.tools | length'
 
 # Search issues
 curl -X POST http://localhost:5555/linear/search_issues \
@@ -420,42 +273,25 @@ To deploy to other OpenClaw agents:
 
 To add a new MCP server (e.g., Slack):
 
-1. Install the MCP server:
-   ```bash
-   npm install -g @modelcontextprotocol/server-slack
-   ```
+1. Get API credentials (Slack token)
 
-2. Get API credentials (Slack token)
-
-3. Add to CONFIG in server.js:
-   ```javascript
-   slack: {
-     command: 'npx',
-     args: ['-y', '@modelcontextprotocol/server-slack'],
-     env: { SLACK_TOKEN: 'xoxb-your-token' }
+2. Add an entry to `servers.json` (next to the existing servers):
+   ```json
+   "slack": {
+     "command": "npx",
+     "args": ["-y", "@modelcontextprotocol/server-slack"],
+     "env": { "SLACK_TOKEN": "$SLACK_TOKEN" }
    }
    ```
 
-4. Add endpoints:
-   ```javascript
-   app.get('/slack/tools', async (req, res) => {
-     const result = await callMCPServer('slack', 'tools/list');
-     res.json(result);
-   });
-
-   app.post('/slack/call', async (req, res) => {
-     const result = await callMCPServer('slack', 'tools/call', {
-       name: req.body.tool,
-       arguments: req.body.args || {}
-     });
-     res.json(result);
-   });
-   ```
-
-5. Restart service:
+3. Restart service:
    ```bash
    systemctl --user restart mcp-http-wrapper
    ```
+
+The bridge exposes `GET /slack/tools`, `POST /slack/call`, and
+`POST /slack/:tool` for every configured server automatically — no endpoint
+code to add.
 
 ## Troubleshooting
 
@@ -479,7 +315,7 @@ systemctl --user restart mcp-http-wrapper
 ### Rotating API Keys
 
 1. Generate new API keys
-2. Update `server.js` CONFIG section
+2. Update `servers.json` (or re-export the env vars it references)
 3. Restart service:
    ```bash
    systemctl --user restart mcp-http-wrapper
@@ -504,13 +340,13 @@ ss -tlnp | grep 5555
 ### Backup
 
 Backup these files:
-- `~/mcp-http-wrapper/server.js`
+- `~/agent-gateway/mcp-bridge/` (the bridge package, incl. your `servers.json`)
 - `~/.config/systemd/user/mcp-http-wrapper.service`
 - `~/.openclaw-<agent-name>/skills/mcp-tools/`
 
 ```bash
 tar czf mcp-bridge-backup-$(date +%Y%m%d).tar.gz \
-  ~/mcp-http-wrapper \
+  ~/agent-gateway/mcp-bridge \
   ~/.config/systemd/user/mcp-http-wrapper.service \
   ~/.openclaw-*/skills/mcp-tools/
 ```

@@ -9,7 +9,7 @@
 curl http://localhost:5555/health
 
 # List Linear tools (17)
-curl http://localhost:5555/linear/teams | jq '.result.tools[].name'
+curl http://localhost:5555/linear/tools | jq '.result.tools[].name'
 
 # List GitHub tools
 curl http://localhost:5555/github/tools | jq '.result.tools[].name'
@@ -131,7 +131,7 @@ journalctl --user -u mcp-http-wrapper -f
 ```bash
 # Full diagnostic
 curl http://localhost:5555/health && \
-  curl http://localhost:5555/linear/teams | jq '.result.tools | length'
+  curl http://localhost:5555/linear/tools | jq '.result.tools | length'
 
 # If 0 tools returned, restart service
 ssh user@<your-host> "systemctl --user restart mcp-http-wrapper"
@@ -144,7 +144,7 @@ ssh user@<your-host> "systemctl --user status mcp-http-wrapper"
 
 | File | Path |
 |------|------|
-| Server | `~/mcp-http-wrapper/server.js` |
+| Code | `agent-gateway/mcp-bridge/` (run with `npm start`) |
 | Service | `~/.config/systemd/user/mcp-http-wrapper.service` |
 | Skill | `~/.openclaw-<agent-name>/skills/mcp-tools/SKILL.md` |
 | Config | `~/.openclaw-<agent-name>/openclaw.json` |

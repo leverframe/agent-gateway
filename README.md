@@ -32,6 +32,8 @@ HTTP POST /linear/search_issues ──► stdio JSON-RPC ──► Linear MCP se
 
 **Status:** reference implementation + full deployment docs. Ran in production from 2026-05-13; the previous host was retired — redeploy with the deployment guide (everything needed lives in these docs).
 
+The runnable bridge package lives at [`mcp-bridge/`](./mcp-bridge/) — `npm install && npm start` and it's serving on :5555.
+
 ### 30-second taste
 
 Once deployed on a host (default port 5555):

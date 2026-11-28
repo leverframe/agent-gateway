@@ -5,3 +5,4 @@ node_modules/
 agents.json
 heartbeat-agents.json
 data/
+mcp-bridge/servers.json

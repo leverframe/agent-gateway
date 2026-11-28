@@ -45,7 +45,7 @@ These two cannot communicate directly because:
 
 ### 1. MCP HTTP Wrapper
 
-**File:** `~/mcp-http-wrapper/server.js`
+**Code:** [`mcp-bridge/`](./mcp-bridge/) package (`src/server.js` entry point, run via `npm start`)
 **Port:** 5555
 **Technology:** Node.js + Express
 
@@ -92,8 +92,8 @@ The MCP protocol requires a specific handshake:
     "protocolVersion": "2024-11-05",
     "capabilities": {},
     "clientInfo": {
-      "name": "mcp-http-wrapper",
-      "version": "0.1.0"
+      "name": "mcp-bridge",
+      "version": "1.0.0"
     }
   }
 }
@@ -143,7 +143,7 @@ The MCP protocol requires a specific handshake:
                            ▼
 ┌─────────────────────────────────────────────────────────────┐
 │                 HTTP Bridge (bridge host:5555)              │
-│  - API Keys stored in server.js                             │
+│  - API keys via env vars (servers.json refs)                │
 │  - No authentication (local only)                           │
 │  - Bound to 0.0.0.0 (private network access)                │
 └─────────────────────────────────────────────────────────────┘
@@ -159,7 +159,7 @@ The MCP protocol requires a specific handshake:
 ```
 
 **Security considerations:**
-1. API keys stored in plaintext on the bridge host
+1. API keys live in env vars on the bridge host (referenced from `servers.json`, never committed)
 2. No authentication on HTTP wrapper (trusted network only)
 3. Network isolation via a private network (VPN/overlay such as Tailscale, or a firewalled LAN)
 4. API keys have specific scopes (read/write for specific resources)

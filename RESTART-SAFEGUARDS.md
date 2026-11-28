@@ -59,9 +59,9 @@ Run tests: `node --test test/`
 
 ## Known remaining gaps (not implemented here)
 
-- **MCP bridge idempotency** — the bridge (canonical source embedded in
-  `MCP-BRIDGE-DEPLOY.md`, deployed to `~/mcp-http-wrapper/server.js` on
-  its host) has no `Idempotency-Key` support or request journal. A
+- **MCP bridge idempotency** — the bridge (canonical source: the
+  [`mcp-bridge/`](./mcp-bridge/) package in this repo) has no `Idempotency-Key`
+  support or request journal. A
   gateway-restart retry of `create_issue` / `create_comment` / `add`
   can create duplicates. Recommended: accept an `Idempotency-Key`
   header and cache the last response per key.

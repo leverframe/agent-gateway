@@ -49,7 +49,7 @@ GET /health
 ```json
 {
   "status": "ok",
-  "v": 4
+  "servers": ["linear", "github"]
 }
 ```
 
@@ -60,7 +60,7 @@ GET /health
 #### List All Linear Tools
 
 ```http
-GET /linear/teams
+GET /linear/tools
 ```
 
 **Response:**
@@ -81,7 +81,7 @@ GET /linear/teams
 
 **cURL:**
 ```bash
-curl http://localhost:5555/linear/teams | jq '.result.tools[].name'
+curl http://localhost:5555/linear/tools | jq '.result.tools[].name'
 ```
 
 #### Call Linear Tool (Generic)
@@ -417,7 +417,7 @@ curl -X POST http://localhost:5555/linear/create_issue \
 ### List all Linear tools
 
 ```bash
-curl http://localhost:5555/linear/teams | \
+curl http://localhost:5555/linear/tools | \
   jq '.result.tools[] | {name, description}'
 ```
 
