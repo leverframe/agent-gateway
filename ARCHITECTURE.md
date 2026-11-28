@@ -1,3 +1,7 @@
+> **Note (2026-11-28):** Fleet identifiers (hostnames, tailnet IPs, agent maps) are
+> redacted per fleet repo policy — live topology lives in the vault (`30_AGENT_OPS/`).
+> Several hosts referenced here were decommissioned after this doc was written.
+
 # Agent Gateway Architecture
 
 **Private Infrastructure on Tailscale**
@@ -27,7 +31,7 @@ A plugin-based gateway that routes messages from any platform (Discord, Slack, T
 │  ┌────────────────────────────────────────────────────┐    │
 │  │              Agent Fleet (Docker)                   │    │
 │  │  ┌─────────┐ ┌─────────┐ ┌─────────┐           │    │
-│  │  │ Angela  │ │ Cameron │ │  Lucy   │  ...      │    │
+│  │  │ <agent>  │ │ <agent> │ │  <agent>   │  ...      │    │
 │  │  │ :18790  │ │ :18793  │ │ :18792  │           │    │
 │  │  └─────────┘ └─────────┘ └─────────┘           │    │
 │  └────────────────────────────────────────────────────┘    │
@@ -38,11 +42,13 @@ A plugin-based gateway that routes messages from any platform (Discord, Slack, T
 ## Components
 
 ### Gateway Service (`discord-gateway/`)
+
 - **Platform Plugins**: Discord, Slack, Telegram, REST API
 - **Router**: Determines which agent handles each message
 - **Message Bus**: Internal routing between plugins and agents
 
 ### Agent Fleet (`agents/`)
+
 - Each agent in isolated Docker container
 - Exposes HTTP API on localhost
 - Registers with Gateway on startup

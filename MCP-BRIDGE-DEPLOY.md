@@ -1,8 +1,12 @@
+> **Note (2026-11-28):** Fleet identifiers (hostnames, tailnet IPs, agent maps) are
+> redacted per fleet repo policy — live topology lives in the vault (`30_AGENT_OPS/`).
+> Several hosts referenced here were decommissioned after this doc was written.
+
 # MCP Bridge — Deployment Guide
 
 ## Prerequisites
 
-- Linux machine (userve2 or similar)
+- Linux machine (<bridge-host> or similar)
 - Node.js 18+ installed
 - npx available
 - systemd (for service management)
@@ -31,7 +35,7 @@
 ## Step 2: Create Project Directory
 
 ```bash
-ssh newell@100.115.150.19
+ssh newell@<bridge-host-ip>
 mkdir -p ~/mcp-http-wrapper
 cd ~/mcp-http-wrapper
 ```
@@ -48,36 +52,39 @@ npm install express
 Create `server.js`:
 
 ```javascript
-import express from 'express';
-import { spawn } from 'child_process';
+import express from "express";
+import { spawn } from "child_process";
 
 const app = express();
 app.use(express.json());
 
 const CONFIG = {
   linear: {
-    command: 'npx',
-    args: ['@hatcloud/linear-mcp'],
-    env: { LINEAR_API_KEY: 'lin_api_YOUR_KEY_HERE' }
+    command: "npx",
+    args: ["@hatcloud/linear-mcp"],
+    env: { LINEAR_API_KEY: "lin_api_YOUR_KEY_HERE" },
   },
   github: {
-    command: 'npx',
-    args: ['github-mcp', 'stdio'],
-    env: { GITHUB_TOKEN: 'gho_YOUR_TOKEN_HERE' }
-  }
+    command: "npx",
+    args: ["github-mcp", "stdio"],
+    env: { GITHUB_TOKEN: "gho_YOUR_TOKEN_HERE" },
+  },
 };
 
 async function callMCPServer(server, method, params = {}) {
   const config = CONFIG[server];
   const proc = spawn(config.command, config.args, {
     env: { ...process.env, ...config.env },
-    timeout: 15000
+    timeout: 15000,
   });
 
   const responses = [];
 
-  proc.stdout.on('data', (data) => {
-    const lines = data.toString().split('\n').filter(line => line.trim());
+  proc.stdout.on("data", (data) => {
+    const lines = data
+      .toString()
+      .split("\n")
+      .filter((line) => line.trim());
     for (const line of lines) {
       try {
         const obj = JSON.parse(line);
@@ -87,65 +94,75 @@ async function callMCPServer(server, method, params = {}) {
   });
 
   // MCP Protocol handshake
-  proc.stdin.write(JSON.stringify({
-    jsonrpc: '2.0',
-    id: 1,
-    method: 'initialize',
-    params: {
-      protocolVersion: '2024-11-05',
-      capabilities: {},
-      clientInfo: { name: 'mcp-http-wrapper', version: '1.0.0' }
-    }
-  }) + '\n');
+  proc.stdin.write(
+    JSON.stringify({
+      jsonrpc: "2.0",
+      id: 1,
+      method: "initialize",
+      params: {
+        protocolVersion: "2024-11-05",
+        capabilities: {},
+        clientInfo: { name: "mcp-http-wrapper", version: "1.0.0" },
+      },
+    }) + "\n",
+  );
 
-  await new Promise(r => setTimeout(r, 500));
+  await new Promise((r) => setTimeout(r, 500));
 
-  proc.stdin.write(JSON.stringify({
-    jsonrpc: '2.0',
-    method: 'notifications/initialized'
-  }) + '\n');
+  proc.stdin.write(
+    JSON.stringify({
+      jsonrpc: "2.0",
+      method: "notifications/initialized",
+    }) + "\n",
+  );
 
-  await new Promise(r => setTimeout(r, 200));
+  await new Promise((r) => setTimeout(r, 200));
 
-  proc.stdin.write(JSON.stringify({
-    jsonrpc: '2.0',
-    id: 2,
-    method,
-    params
-  }) + '\n');
+  proc.stdin.write(
+    JSON.stringify({
+      jsonrpc: "2.0",
+      id: 2,
+      method,
+      params,
+    }) + "\n",
+  );
 
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
       proc.kill();
-      resolve(responses.length > 0 ? responses[responses.length - 1] : { error: 'timeout' });
+      resolve(
+        responses.length > 0
+          ? responses[responses.length - 1]
+          : { error: "timeout" },
+      );
     }, 8000);
 
-    proc.on('close', () => {
+    proc.on("close", () => {
       clearTimeout(timer);
       if (responses.length > 0) {
         resolve(responses[responses.length - 1]);
       } else {
-        reject(new Error('No response'));
+        reject(new Error("No response"));
       }
     });
   });
 }
 
 // Linear endpoints
-app.get('/linear/teams', async (req, res) => {
+app.get("/linear/teams", async (req, res) => {
   try {
-    const result = await callMCPServer('linear', 'tools/list');
+    const result = await callMCPServer("linear", "tools/list");
     res.json(result);
   } catch (e) {
     res.status(500).json({ error: e.message });
   }
 });
 
-app.post('/linear/call', async (req, res) => {
+app.post("/linear/call", async (req, res) => {
   try {
-    const result = await callMCPServer('linear', 'tools/call', {
+    const result = await callMCPServer("linear", "tools/call", {
       name: req.body.tool,
-      arguments: req.body.args || {}
+      arguments: req.body.args || {},
     });
     res.json(result);
   } catch (e) {
@@ -153,11 +170,11 @@ app.post('/linear/call', async (req, res) => {
   }
 });
 
-app.post('/linear/:tool', async (req, res) => {
+app.post("/linear/:tool", async (req, res) => {
   try {
-    const result = await callMCPServer('linear', 'tools/call', {
+    const result = await callMCPServer("linear", "tools/call", {
       name: req.params.tool,
-      arguments: req.body || {}
+      arguments: req.body || {},
     });
     res.json(result);
   } catch (e) {
@@ -166,20 +183,20 @@ app.post('/linear/:tool', async (req, res) => {
 });
 
 // GitHub endpoints
-app.get('/github/tools', async (req, res) => {
+app.get("/github/tools", async (req, res) => {
   try {
-    const result = await callMCPServer('github', 'tools/list');
+    const result = await callMCPServer("github", "tools/list");
     res.json(result);
   } catch (e) {
     res.status(500).json({ error: e.message });
   }
 });
 
-app.post('/github/call', async (req, res) => {
+app.post("/github/call", async (req, res) => {
   try {
-    const result = await callMCPServer('github', 'tools/call', {
+    const result = await callMCPServer("github", "tools/call", {
       name: req.body.tool,
-      arguments: req.body.args || {}
+      arguments: req.body.args || {},
     });
     res.json(result);
   } catch (e) {
@@ -187,11 +204,11 @@ app.post('/github/call', async (req, res) => {
   }
 });
 
-app.post('/github/:tool', async (req, res) => {
+app.post("/github/:tool", async (req, res) => {
   try {
-    const result = await callMCPServer('github', 'tools/call', {
+    const result = await callMCPServer("github", "tools/call", {
       name: req.params.tool,
-      arguments: req.body || {}
+      arguments: req.body || {},
     });
     res.json(result);
   } catch (e) {
@@ -199,10 +216,10 @@ app.post('/github/:tool', async (req, res) => {
   }
 });
 
-app.get('/health', (req, res) => res.json({ status: 'ok', v: 4 }));
+app.get("/health", (req, res) => res.json({ status: "ok", v: 4 }));
 
 const PORT = 5555;
-app.listen(PORT, '0.0.0.0', () => {
+app.listen(PORT, "0.0.0.0", () => {
   console.log(`MCP HTTP Wrapper v4 running on port ${PORT}`);
 });
 ```
@@ -221,6 +238,7 @@ curl http://localhost:5555/linear/teams | jq '.result.tools | length'
 ```
 
 Expected output:
+
 ```json
 {"status":"ok","v":4}
 17
@@ -278,8 +296,8 @@ sudo ufw allow from 100.0.0.0/8 to any port 5555
 
 ```bash
 # From another machine on Tailscale network
-curl http://100.115.150.19:5555/health
-curl -X POST http://100.115.150.19:5555/linear/search_issues \
+curl http://<bridge-host-ip>:5555/health
+curl -X POST http://<bridge-host-ip>:5555/linear/search_issues \
   -H 'Content-Type: application/json' \
   -d '{"query": "test", "limit": 3}'
 ```
@@ -289,13 +307,13 @@ curl -X POST http://100.115.150.19:5555/linear/search_issues \
 ### Create Skill Directory
 
 ```bash
-# On the OpenClaw agent machine (e.g., Angela)
-mkdir -p ~/.openclaw-angela/skills/mcp-tools
+# On the OpenClaw agent machine (e.g., <agent>)
+mkdir -p ~/.openclaw-<agent>/skills/mcp-tools
 ```
 
 ### Create Skill File
 
-Create `~/.openclaw-angela/skills/mcp-tools/SKILL.md`:
+Create `~/.openclaw-<agent>/skills/mcp-tools/SKILL.md`:
 
 ```markdown
 ---
@@ -305,21 +323,25 @@ description: Linear and GitHub MCP tools via HTTP bridge
 
 ## MCP Tools Access
 
-You have access to Linear and GitHub MCP tools via HTTP bridge at http://100.115.150.19:5555
+You have access to Linear and GitHub MCP tools via HTTP bridge at http://<bridge-host-ip>:5555
 
 ### Linear Tools (17 tools)
 
 \`\`\`bash
+
 # List all Linear tools
-curl -s http://100.115.150.19:5555/linear/teams | jq '.result.tools[].name'
+
+curl -s http://<bridge-host-ip>:5555/linear/teams | jq '.result.tools[].name'
 
 # Call any Linear tool
-curl -s -X POST http://100.115.150.19:5555/linear/call \\
-  -H 'Content-Type: application/json' \\
-  -d '{"tool": "list_issues", "args": {"limit": 5}}'
+
+curl -s -X POST http://<bridge-host-ip>:5555/linear/call \\
+-H 'Content-Type: application/json' \\
+-d '{"tool": "list_issues", "args": {"limit": 5}}'
 \`\`\`
 
 Available Linear tools:
+
 - \`get_issue\` - Get issue details
 - \`list_issues\` - List issues with filters
 - \`create_issue\` - Create new issue
@@ -332,13 +354,16 @@ Available Linear tools:
 ### GitHub Tools
 
 \`\`\`bash
+
 # List GitHub tools
-curl -s http://100.115.150.19:5555/github/tools | jq '.result.tools'
+
+curl -s http://<bridge-host-ip>:5555/github/tools | jq '.result.tools'
 
 # Call GitHub tool
-curl -s -X POST http://100.115.150.19:5555/github/call \\
-  -H 'Content-Type: application/json' \\
-  -d '{"tool": "list_issues", "args": {...}}'
+
+curl -s -X POST http://<bridge-host-ip>:5555/github/call \\
+-H 'Content-Type: application/json' \\
+-d '{"tool": "list_issues", "args": {...}}'
 \`\`\`
 
 ## Response Format
@@ -349,7 +374,7 @@ Parse the nested content: \`result.content[0].text\` contains JSON stringified d
 
 ### Enable Skill in OpenClaw Config
 
-Edit `~/.openclaw-angela/openclaw.json`:
+Edit `~/.openclaw-<agent>/openclaw.json`:
 
 ```json
 {
@@ -376,21 +401,21 @@ killall openclaw && openclaw gateway start
 ### Test from Discord
 
 ```
-@Angela search Linear for "test" issues
-@Angela create a Linear issue titled "Test from Discord"
+@<agent> search Linear for "test" issues
+@<agent> create a Linear issue titled "Test from Discord"
 ```
 
 ### Test from cURL
 
 ```bash
 # Health check
-curl http://100.115.150.19:5555/health
+curl http://<bridge-host-ip>:5555/health
 
 # Linear tools count
-curl http://100.115.150.19:5555/linear/teams | jq '.result.tools | length'
+curl http://<bridge-host-ip>:5555/linear/teams | jq '.result.tools | length'
 
 # Search issues
-curl -X POST http://100.115.150.19:5555/linear/search_issues \
+curl -X POST http://<bridge-host-ip>:5555/linear/search_issues \
   -H 'Content-Type: application/json' \
   -d '{"query": "infra", "limit": 5}' | \
   jq '.result.content[0].text | fromjson'
@@ -401,12 +426,14 @@ curl -X POST http://100.115.150.19:5555/linear/search_issues \
 To deploy to other OpenClaw agents:
 
 1. Copy the skill directory:
+
    ```bash
-   scp -r ~/.openclaw-angela/skills/mcp-tools \
+   scp -r ~/.openclaw-<agent>/skills/mcp-tools \
        newell@target-machine:~/.openclaw-AGENTNAME/skills/
    ```
 
 2. Enable in their `openclaw.json`:
+
    ```bash
    ssh newell@target-machine
    vim ~/.openclaw-AGENTNAME/openclaw.json
@@ -420,6 +447,7 @@ To deploy to other OpenClaw agents:
 To add a new MCP server (e.g., Slack):
 
 1. Install the MCP server:
+
    ```bash
    npm install -g @modelcontextprotocol/server-slack
    ```
@@ -427,6 +455,7 @@ To add a new MCP server (e.g., Slack):
 2. Get API credentials (Slack token)
 
 3. Add to CONFIG in server.js:
+
    ```javascript
    slack: {
      command: 'npx',
@@ -436,16 +465,17 @@ To add a new MCP server (e.g., Slack):
    ```
 
 4. Add endpoints:
+
    ```javascript
-   app.get('/slack/tools', async (req, res) => {
-     const result = await callMCPServer('slack', 'tools/list');
+   app.get("/slack/tools", async (req, res) => {
+     const result = await callMCPServer("slack", "tools/list");
      res.json(result);
    });
 
-   app.post('/slack/call', async (req, res) => {
-     const result = await callMCPServer('slack', 'tools/call', {
+   app.post("/slack/call", async (req, res) => {
+     const result = await callMCPServer("slack", "tools/call", {
        name: req.body.tool,
-       arguments: req.body.args || {}
+       arguments: req.body.args || {},
      });
      res.json(result);
    });
@@ -503,6 +533,7 @@ ss -tlnp | grep 5555
 ### Backup
 
 Backup these files:
+
 - `~/mcp-http-wrapper/server.js`
 - `~/.config/systemd/user/mcp-http-wrapper.service`
 - `~/.openclaw-AGENTNAME/skills/mcp-tools/`
