@@ -42,6 +42,18 @@ test('callMCPServer: env is merged into the child process', async () => {
   assert.equal(res.result.tools.length, 2);
 });
 
+test('callMCPServer: resolves early on the response (no 8s floor)', async () => {
+  // Regression guard: the 8s response timeout used to be the only resolution
+  // path, putting an 8s floor on every call. The early-resolve on the id-2
+  // response must fire well before that — 4000ms is a generous margin so
+  // slow CI never flakes (handshake delays total ~700ms).
+  const start = Date.now();
+  const res = await callMCPServer(serverConfig, 'tools/list');
+  const elapsed = Date.now() - start;
+  assert.equal(res.result.tools.length, 2);
+  assert.ok(elapsed < 4000, `expected fast resolve, took ${elapsed}ms`);
+});
+
 test('callMCPServer: nonexistent command rejects', async () => {
   // On Windows, spawn of a missing binary may emit 'error' without 'close',
   // so the call can either reject ('No response') or time out and resolve
