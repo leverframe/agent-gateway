@@ -58,12 +58,32 @@ test('callMCPServer: nonexistent command rejects', async () => {
   // On Windows, spawn of a missing binary may emit 'error' without 'close',
   // so the call can either reject ('No response') or time out and resolve
   // with { error: 'timeout' }. Accept either.
+  const start = Date.now();
   const res = await callMCPServer(
     { command: 'definitely-not-a-real-binary-xyz', args: [], env: {} },
     'tools/list',
   ).catch((err) => ({ error: err.message }));
+  const elapsed = Date.now() - start;
   assert.ok(
     res.error === 'timeout' || /No response/i.test(res.error),
     `expected { error: 'timeout' } or a 'No response' rejection, got ${JSON.stringify(res)}`,
   );
+  // Regression pin: with the error handler settling, a failed spawn rejects
+  // promptly instead of stalling to the 8s timeout (generous CI margin).
+  assert.ok(elapsed < 4000, `expected prompt failure, took ${elapsed}ms`);
+});
+
+test('callMCPServer: server crash after init rejects with call error (no initialize reply)', async () => {
+  // Regression pin for two bugs: (a) fallback paths must not resolve the
+  // id-1 initialize reply as if it were the call result, and (b) the close
+  // listener must be attached before the handshake so a server that dies
+  // instantly settles promptly instead of stalling to the 8s timeout.
+  const start = Date.now();
+  const res = await callMCPServer(
+    { command: 'node', args: [FAKE], env: { FAKE_MCP_CRASH_AFTER_INIT: '1' } },
+    'tools/list',
+  ).catch((err) => ({ error: err.message }));
+  const elapsed = Date.now() - start;
+  assert.match(res.error, /No response to call/);
+  assert.ok(elapsed < 4000, `expected prompt failure, took ${elapsed}ms`);
 });

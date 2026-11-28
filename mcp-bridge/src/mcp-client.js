@@ -1,8 +1,11 @@
 /**
- * Stdio MCP client: spawn the server, handshake, relay one call, return the
- * JSON-RPC response. One process per call — stateless by design.
- * Resolves as soon as the response (id: 2) arrives; the close and timeout
- * paths are fallbacks (server crash after init / hung server).
+ * Stdio MCP client: spawn the server, handshake, relay one call, and return
+ * the JSON-RPC response for that call (id: 2) — never the id-1 initialize
+ * reply, which fallback paths must not mistake for the result. One process
+ * per call — stateless by design. Settles as soon as the call response
+ * arrives; the close/error/timeout paths are fallbacks (server crash after
+ * init / failed spawn / hung server). The fixed 500ms/200ms handshake delays
+ * impose a ~0.7s floor per call (reference behavior, accepted).
  */
 
 import { spawn } from 'node:child_process';
@@ -18,7 +21,7 @@ export async function callMCPServer(serverConfig, method, params = {}) {
   });
 
   const responses = [];
-  let buffer = '';
+  let buf = Buffer.alloc(0);
 
   let resolveCall;
   let rejectCall;
@@ -50,6 +53,8 @@ export async function callMCPServer(serverConfig, method, params = {}) {
     fn(value);
   };
 
+  const callResponse = () => responses.find((r) => r.id === 2);
+
   const handleLine = (line) => {
     let obj;
     try {
@@ -61,11 +66,15 @@ export async function callMCPServer(serverConfig, method, params = {}) {
     if (obj.id === 2) settle(resolveCall, obj);
   };
 
-  proc.stdout.on('data', (data) => {
-    buffer += data.toString();
-    const lines = buffer.split('\n');
-    buffer = lines.pop(); // trailing partial line stays buffered
-    for (const line of lines) {
+  // UTF-8-safe line buffering: accumulate raw bytes and split on the 0x0A
+  // byte so a multi-byte character straddling a chunk boundary can't corrupt
+  // a line.
+  proc.stdout.on('data', (chunk) => {
+    buf = Buffer.concat([buf, chunk]);
+    let idx;
+    while ((idx = buf.indexOf(0x0a)) !== -1) {
+      const line = buf.subarray(0, idx).toString();
+      buf = buf.subarray(idx + 1);
       if (line.trim()) handleLine(line);
     }
   });
@@ -74,10 +83,24 @@ export async function callMCPServer(serverConfig, method, params = {}) {
     // Spawn failure (ENOENT etc.). On Windows no 'close' fires for these, so
     // settle here — same semantics as close — instead of waiting out the
     // response timeout.
-    if (responses.length > 0) {
-      settle(resolveCall, responses[responses.length - 1]);
+    const call = callResponse();
+    if (call) {
+      settle(resolveCall, call);
     } else {
-      settle(rejectCall, new Error(`No response (spawn failed: ${err.message})`));
+      settle(rejectCall, new Error(`No response to call (spawn failed: ${err.message})`));
+    }
+  });
+
+  proc.on('close', () => {
+    // Attached at spawn time (not post-handshake): a server that dies
+    // instantly must settle the call now, not after the 8s timeout.
+    if (buf.length) handleLine(buf.toString().trim());
+    buf = Buffer.alloc(0);
+    const call = callResponse();
+    if (call) {
+      settle(resolveCall, call);
+    } else {
+      settle(rejectCall, new Error('No response to call'));
     }
   });
 
@@ -104,22 +127,9 @@ export async function callMCPServer(serverConfig, method, params = {}) {
   // response timer anyway would leak an uncleared 8s event-loop handle.
   if (!settled) {
     timer = setTimeout(() => {
-      settle(
-        resolveCall,
-        responses.length > 0 ? responses[responses.length - 1] : { error: 'timeout' },
-      );
+      settle(resolveCall, callResponse() || { error: 'timeout' });
     }, RESPONSE_TIMEOUT_MS);
   }
-
-  proc.on('close', () => {
-    if (buffer.trim()) handleLine(buffer); // flush any trailing remainder
-    buffer = '';
-    if (responses.length > 0) {
-      settle(resolveCall, responses[responses.length - 1]);
-    } else {
-      settle(rejectCall, new Error('No response'));
-    }
-  });
 
   return done;
 }

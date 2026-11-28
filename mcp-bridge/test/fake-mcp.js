@@ -20,6 +20,12 @@ for await (const line of rl) {
   let result;
   if (msg.method === 'initialize') {
     result = { protocolVersion: '2024-11-05', capabilities: {}, serverInfo: { name: 'fake', version: '0.0.0' } };
+    // Crash mode for tests: answer initialize, then die instantly (pins the
+    // client's early-crash fallback paths).
+    if (process.env.FAKE_MCP_CRASH_AFTER_INIT === '1') {
+      process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: msg.id, result }) + '\n');
+      process.exit(0);
+    }
   } else if (msg.method === 'tools/list') {
     result = { tools: TOOLS };
   } else if (msg.method === 'tools/call') {
