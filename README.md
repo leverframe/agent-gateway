@@ -34,6 +34,8 @@ HTTP POST /linear/search_issues ──► stdio JSON-RPC ──► Linear MCP se
 
 The runnable bridge package lives at [`mcp-bridge/`](./mcp-bridge/) — `npm install && npm start` and it's serving on :5555.
 
+<img src="assets/terminal-demo.gif" width="820" alt="mcp-bridge demo: install, point servers.json at any stdio MCP server, call tools over REST">
+
 ### 30-second taste
 
 Once deployed on a host (default port 5555):
@@ -105,6 +107,8 @@ bash scripts/deploy-heartbeat.sh   # deploy heartbeat service
 ```
 
 ### Heartbeat Monitoring
+
+<img src="assets/dashboard.png" width="820" alt="Heartbeat dashboard: per-agent status, RAM, CPU, latency">
 
 - **Dashboard** at `http://localhost:3001` (auto-refresh every 30s)
 - **JSON API** at `http://localhost:3001/api/status`
