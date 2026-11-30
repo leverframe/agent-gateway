@@ -1,10 +1,15 @@
 # mcp-bridge
 
+[![npm version](https://img.shields.io/npm/v/@leverframe/mcp-bridge?style=flat-square&labelColor=111213)](https://www.npmjs.com/package/@leverframe/mcp-bridge)
+[![license](https://img.shields.io/badge/license-BUSL--1.1-FFB000?style=flat-square&labelColor=111213)](https://github.com/leverframe/agent-gateway/blob/master/LICENSE)
+
 Consume stdio MCP servers over plain REST. One command, no VPN, no client SDK.
 
 **Problem:** Agent platforms that expose tools (MCP **servers**) often can't _consume_ tools (they're not MCP **clients**). Your agent can serve tools to Claude Desktop but can't call Linear's or GitHub's MCP servers itself.
 
 **Solution:** this bridge. It wraps any stdio MCP server and exposes its tools as ordinary HTTP endpoints — so any HTTP-capable agent can call them.
+
+<img src="https://raw.githubusercontent.com/leverframe/agent-gateway/master/assets/terminal-demo.gif" width="820" alt="install, point servers.json at any stdio MCP server, call tools over REST">
 
 ## Quick Start
 
@@ -87,4 +92,4 @@ WantedBy=default.target
 
 ## Docs lineage
 
-Full architecture, API detail, and troubleshooting live in the parent repo: [MCP-BRIDGE-ARCHITECTURE.md](../MCP-BRIDGE-ARCHITECTURE.md), [MCP-BRIDGE-API.md](../MCP-BRIDGE-API.md), [MCP-BRIDGE-TROUBLESHOOTING.md](../MCP-BRIDGE-TROUBLESHOOTING.md). This package replaces the copy-paste reference server that used to live in [MCP-BRIDGE-DEPLOY.md](../MCP-BRIDGE-DEPLOY.md).
+Full architecture, API detail, and troubleshooting live in the parent repo: [Architecture](https://github.com/leverframe/agent-gateway/blob/master/MCP-BRIDGE-ARCHITECTURE.md), [API reference](https://github.com/leverframe/agent-gateway/blob/master/MCP-BRIDGE-API.md), [Troubleshooting](https://github.com/leverframe/agent-gateway/blob/master/MCP-BRIDGE-TROUBLESHOOTING.md). This package replaces the copy-paste reference server that used to live in the [deployment guide](https://github.com/leverframe/agent-gateway/blob/master/MCP-BRIDGE-DEPLOY.md).

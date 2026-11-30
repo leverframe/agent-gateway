@@ -1,6 +1,6 @@
 {
   "name": "@leverframe/mcp-bridge",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "type": "module",
   "license": "BUSL-1.1",
   "publishConfig": {
