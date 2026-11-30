@@ -1,17 +1,42 @@
 {
   "name": "@leverframe/mcp-bridge",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "type": "module",
   "license": "BUSL-1.1",
-  "publishConfig": { "access": "public" },
-  "description": "HTTP-to-stdio bridge: consume stdio MCP servers via plain REST. Lets MCP-server-only agent platforms call external MCP tools.",
+  "publishConfig": {
+    "access": "public"
+  },
+  "description": "HTTP-to-stdio bridge: consume stdio MCP servers (Linear, GitHub, anything) via plain REST. Lets MCP-server-only agent platforms call external MCP tools.",
   "main": "src/server.js",
-  "bin": { "mcp-bridge": "src/server.js" },
+  "bin": {
+    "mcp-bridge": "src/server.js"
+  },
   "scripts": {
     "start": "node src/server.js",
     "test": "node --test test/*.test.js"
   },
   "dependencies": {
     "express": "^4.18.2"
+  },
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "bridge",
+    "http",
+    "stdio",
+    "json-rpc",
+    "ai-agents",
+    "tools",
+    "openclaw"
+  ],
+  "author": "Jordan Newell",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/leverframe/agent-gateway.git",
+    "directory": "mcp-bridge"
+  },
+  "homepage": "https://github.com/leverframe/agent-gateway/tree/master/mcp-bridge#readme",
+  "bugs": {
+    "url": "https://github.com/leverframe/agent-gateway/issues"
   }
 }
