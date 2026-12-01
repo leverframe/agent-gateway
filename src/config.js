@@ -29,6 +29,12 @@ export default {
   port: parseInt(process.env.GATEWAY_PORT || '3000'),
   host: process.env.GATEWAY_HOST || '0.0.0.0',
 
+  // Shared test mode: echoes messages instead of routing to agents.
+  // GATEWAY_TEST_MODE supersedes the legacy DISCORD_TEST_MODE; both default ON.
+  gateway: {
+    testMode: (process.env.GATEWAY_TEST_MODE ?? process.env.DISCORD_TEST_MODE) !== '0',
+  },
+
   // Discord
   discord: {
     token: process.env.DISCORD_BOT_TOKEN,

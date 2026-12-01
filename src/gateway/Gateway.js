@@ -14,7 +14,8 @@ const PLUGIN_DEFS = [
   {
     name: 'discord',
     enabled: (config) => Boolean(config.discord?.token),
-    create: (config, router, journal) => new DiscordPlugin(config.discord, router, journal),
+    create: (config, router, journal) =>
+      new DiscordPlugin({ ...config.discord, testMode: config.gateway.testMode }, router, journal),
   },
 ];
 
