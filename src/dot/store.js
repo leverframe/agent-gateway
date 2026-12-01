@@ -3,10 +3,11 @@
  * Pure state: ids, names, ports-on-file. No process knowledge.
  */
 import fs from 'node:fs';
+import net from 'node:net';
 import path from 'node:path';
 import crypto from 'node:crypto';
 
-import { NameConflictError, StateCorruptError } from './errors.js';
+import { NameConflictError, PortCollisionError, StateCorruptError } from './errors.js';
 
 const NAME_RE = /^[a-z][a-z0-9-]{1,31}$/;
 
@@ -97,4 +98,22 @@ export default class DotStore {
     this.save();
     return true;
   }
+}
+
+/** True if we can bind the port right now — the only reliable collision check. */
+export function isPortFree(port, host = '127.0.0.1') {
+  return new Promise((resolve) => {
+    const srv = net.createServer();
+    srv.once('error', () => resolve(false));
+    srv.once('listening', () => srv.close(() => resolve(true)));
+    srv.listen(port, host);
+  });
+}
+
+/** Lowest free port in [min,max] not in `taken`; throws when exhausted. */
+export async function findFreePort(min, max, taken = new Set()) {
+  for (let p = min; p <= max; p++) {
+    if (!taken.has(p) && (await isPortFree(p))) return p;
+  }
+  throw new PortCollisionError(`no free port in range ${min}-${max}`);
 }

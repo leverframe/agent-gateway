@@ -5,11 +5,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 
-import DotStore from '../../src/dot/store.js';
-import { NameConflictError, StateCorruptError } from '../../src/dot/errors.js';
+import DotStore, { isPortFree, findFreePort } from '../../src/dot/store.js';
+import { NameConflictError, PortCollisionError, StateCorruptError } from '../../src/dot/errors.js';
 
 function tmpStorePath(name = 'dots.json') {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dot-store-'));
@@ -82,4 +83,35 @@ test('remove deletes the entry and reports success/failure', () => {
   s.data.dots.push(makeDot('fran')); s.save();
   assert.equal(s.remove('fran'), true);
   assert.equal(s.remove('fran'), false);
+});
+
+function listen(port) {
+  return new Promise((resolve, reject) => {
+    const srv = net.createServer();
+    srv.once('error', reject);
+    srv.listen(port, '127.0.0.1', () => resolve(srv));
+  });
+}
+
+test('isPortFree: false for an occupied port, true after release', async () => {
+  const srv = await listen(0); // OS-assigned
+  const { port } = srv.address();
+  assert.equal(await isPortFree(port), false);
+  await new Promise((r) => srv.close(r));
+  assert.equal(await isPortFree(port), true);
+});
+
+test('findFreePort skips taken ports in order', async () => {
+  const srv = await listen(0);
+  const { port } = srv.address();
+  const free = await findFreePort(port, port + 5, new Set([port + 1]));
+  assert.equal(free, port + 2);
+  await new Promise((r) => srv.close(r));
+});
+
+test('findFreePort: exhausted range throws PortCollisionError', async () => {
+  const srv = await listen(0);
+  const { port } = srv.address();
+  await assert.rejects(() => findFreePort(port, port, new Set()), PortCollisionError);
+  await new Promise((r) => srv.close(r));
 });
