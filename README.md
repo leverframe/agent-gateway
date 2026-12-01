@@ -59,6 +59,24 @@ curl -X POST http://localhost:5555/linear/search_issues \
 | **Gateway**           | `npm start`         | Discord bot listener, router, and message journal forwarding messages to agent HTTP adapters, with graceful shutdown/drain |
 | **Heartbeat monitor** | `npm run heartbeat` | Polls every agent's `/health` every 30s; dashboard + JSON API on port 3001; Discord alerts on status/resource changes      |
 
+## Managed dots
+
+One command turns a command line into a registered, health-checked, auto-restarting agent:
+
+```bash
+npm run dot -- spawn --name fran --cmd "node src/agent/AgentAdapter.js --port 3101 --name fran"
+npm run dot -- ls
+npm run dot -- logs fran -n 100 --follow
+npm run dot -- kill fran
+```
+
+- `spawn` allocates a free port (default range 3100–3199, `DOT_PORT_MIN`/`DOT_PORT_MAX`), gates on the agent's `/health`, and runs the process under supervision (exponential backoff restart, crash-loop breaker after >5 exits/60s).
+- State persists to `data/dots.json`; a gateway restart adopts surviving processes in place (zero downtime) or respawns them.
+- Dots appear on the heartbeat dashboard and alert through the same webhook as the rest of the fleet.
+- To route Discord mentions to a dot, add it to `agents.json` (spawn output prints the line) — routing registration is deliberately manual for now.
+
+Requires the gateway process running (`DOT_GATEWAY_URL` defaults to `http://127.0.0.1:3000`).
+
 ### Quick Start
 
 ```bash

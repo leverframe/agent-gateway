@@ -130,3 +130,7 @@ Adapter ports are derived from each agent's OpenClaw gateway port: **adapter = O
 | agent-d | <host-b> | 18793    | 19793   |
 
 Pick any free OpenClaw port per host; the adapter port follows automatically.
+
+### Dots run inside the gateway container
+
+`dot spawn` launches child processes inside the gateway container. Dot `--cmd` paths must exist in the image, or be made visible via a volume mount in `docker-compose.yml`. Secrets for dots come from the gateway's own environment (`.env`); never pass secrets through `--env` flags, and `dots.json` never stores them.
