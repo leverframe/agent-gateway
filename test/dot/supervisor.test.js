@@ -160,7 +160,7 @@ test('kill: child ignoring SIGTERM gets SIGKILL after grace', skipWin, async () 
 test('boot adopt: live pid + healthy port on record → adopted, no respawn', skipWin, async (t) => {
   const tmp = tmpEnv();
   const cp = await import('node:child_process');
-  const standalone = `node -e "const h=require('http');h.createServer((q,s)=>s.end(JSON.stringify({ok:true}))).listen(3181,'127.0.0.1')"`;
+  const standalone = `node -e "const h=require('http');h.createServer((q,s)=>s.end(JSON.stringify({status:'ok',ok:true}))).listen(3181,'127.0.0.1')"`;
   const child = cp.spawn(standalone, { shell: true, detached: true });
   // Group kill in teardown: shell:true means child.kill only stops the shell.
   t.after(() => { try { process.kill(-child.pid, 'SIGKILL'); } catch { try { child.kill('SIGKILL'); } catch { /* gone */ } } });
@@ -241,7 +241,7 @@ test('stopAll: SIGTERMs every running dot and persists state for next boot', ski
 test('boot adopt: kill(name) stops the adopted process and frees the port', skipWin, async (t) => {
   const tmp = tmpEnv();
   const cp = await import('node:child_process');
-  const standalone = `node -e "const h=require('http');h.createServer((q,s)=>s.end(JSON.stringify({ok:true}))).listen(3184,'127.0.0.1')"`;
+  const standalone = `node -e "const h=require('http');h.createServer((q,s)=>s.end(JSON.stringify({status:'ok',ok:true}))).listen(3184,'127.0.0.1')"`;
   const child = cp.spawn(standalone, { shell: true, detached: true });
   t.after(() => { try { process.kill(-child.pid, 'SIGKILL'); } catch { try { child.kill('SIGKILL'); } catch { /* gone */ } } });
   await new Promise((r) => setTimeout(r, 600)); // let it bind
@@ -336,4 +336,30 @@ test('spawn reclaim: crashTimes cleared so breaker starts fresh', skipWin, async
   assert.deepEqual(store.get('loopy').crashTimes, []); // breaker starts fresh
   assert.equal(store.get('loopy').restarts, 0);
   await sup.kill('loopy');
+});
+
+test('log truncate: output past logMaxBytes truncates and stays bounded', skipWin, async () => {
+  const tmp = tmpEnv();
+  const noisy = `node -e "setInterval(()=>console.log('y'.repeat(500)),30)"`;
+  const { sup } = makeSup(tmp, { spawnTimeoutMs: 1500, logMaxBytes: 2000 });
+  await assert.rejects(() => sup.spawn({ name: 'noisy', cmd: noisy, port: 3198 }), SpawnTimeoutError);
+  const dot = sup.store.get('noisy');
+  const read = () => { try { return fs.readFileSync(dot.logFile, 'utf8'); } catch { return ''; } };
+  const marked = await waitFor(() => read(), (s) => s.includes('[log truncated at 2000 bytes]'), 5000);
+  assert.ok(marked.includes('[log truncated at 2000 bytes]'));
+  assert.ok(fs.statSync(dot.logFile).size < 2000 + 1500, 'file stays bounded after truncate');
+  await sup.kill('noisy');
+});
+
+test('spawn: concurrent spawn on the same name is rejected with the race guard', skipWin, async () => {
+  const tmp = tmpEnv();
+  const { sup } = makeSup(tmp);
+  const p1 = sup.spawn({ name: 'racy', cmd: HEALTHY_CMD(3190), port: 3190 });
+  const p2 = sup.spawn({ name: 'racy', cmd: HEALTHY_CMD(3191), port: 3191 });
+  const results = await Promise.allSettled([p1, p2]); // wait out BOTH spawns before cleanup
+  const rejected = results.find((r) => r.status === 'rejected');
+  assert.ok(rejected, 'expected one of the concurrent spawns to reject');
+  assert.equal(rejected.reason.name, 'NameConflictError');
+  assert.ok(rejected.reason.message.includes('spawn in progress'), rejected.reason.message);
+  await sup.kill('racy'); // first spawn completed and is killable
 });

@@ -33,6 +33,7 @@ export default class DotSupervisor {
     this.restartTimers = new Map(); // name -> pending restart timer
     this.envs = new Map(); // name -> FULL spawn env (secrets included; never persisted)
     this.adoptedPids = new Map(); // name -> pid adopted at boot (kill handle for orphans)
+    this.spawning = new Set(); // names with an in-flight spawn (concurrency guard)
   }
 
   async spawn({ name, cmd, port = null, cwd = null, env = {}, wait = true }) {
@@ -82,6 +83,8 @@ export default class DotSupervisor {
     this.envs.set(name, env);
     if (reclaiming) {
       Object.assign(existing, dot); // same record, same id/logFile; appends to the old log
+      existing._killing = false; // stale flag must not swallow the new lifecycle's exits
+      delete existing._logBytes; // _appendLog re-seeds from statSync (logFile reused)
       this.store.save();
       await this._startChild(existing, wait);
       return existing;
@@ -91,9 +94,81 @@ export default class DotSupervisor {
     return dot;
   }
 
+  // Deliberately narrow heuristic: token/key/secret substrings are scrubbed;
+  // PASSWORD/PAT/AUTH-style names pass — documented trade-off, not an accident.
   static _filterEnv(env) {
     return Object.fromEntries(Object.entries(env).filter(([k]) =>
       !k.toLowerCase().includes('token') && !k.toLowerCase().includes('key') && !k.toLowerCase().includes('secret')));
+  }
+
+  async spawn({ name, cmd, port = null, cwd = null, env = {}, wait = true }) {
+    if (this.spawning.has(name)) {
+      throw new NameConflictError(`spawn in progress for "${name}"`);
+    }
+    this.spawning.add(name);
+    try {
+      return await this._spawn(name, cmd, { port, cwd, env, wait });
+    } finally {
+      this.spawning.delete(name);
+    }
+  }
+
+  async _spawn(name, cmd, { port = null, cwd = null, env = {}, wait = true }) {
+    this.store.validateName(name, { allowReclaim: true });
+
+    const taken = new Set(
+      this.store.list()
+        .filter((d) => !['stopped', 'crashed'].includes(d.state))
+        .map((d) => d.port)
+    );
+    let chosen;
+    if (port != null) {
+      if (!(await isPortFree(port))) {
+        throw new PortCollisionError(`pinned port ${port} is in use — pick another or omit --port`);
+      }
+      chosen = port;
+    } else {
+      chosen = await findFreePort(this.opts.portMin, this.opts.portMax, taken);
+    }
+
+    // Spec §6: crash-loop recovery = another spawn with the same name — id and
+    // log file are reused, runtime fields reset for a fresh lifecycle.
+    const existing = this.store.get(name);
+    const reclaiming = !!existing && ['crashed', 'stopped'].includes(existing.state);
+    const id = reclaiming ? existing.id : this.store.allocateId();
+    const dot = {
+      id,
+      name,
+      state: 'starting',
+      cmd,
+      cwd: cwd ?? process.cwd(),
+      port: chosen,
+      host: '127.0.0.1',
+      pid: null,
+      createdAt: reclaiming ? existing.createdAt : new Date().toISOString(),
+      startedAt: null,
+      restarts: 0,
+      lastExit: null,
+      crashTimes: [],
+      // Secrets never touch disk: the full env lives only in supervisor memory
+      // (this.envs); dots.json gets the filtered copy. Post-gateway-restart
+      // respawns therefore lose spawn-time secret env — inherent to
+      // secrets-never-persisted.
+      env: DotSupervisor._filterEnv(env),
+      logFile: reclaiming ? existing.logFile : path.join(this.opts.logsDir, `${id}-${name}.log`),
+    };
+    this.envs.set(name, env);
+    if (reclaiming) {
+      Object.assign(existing, dot); // same record, same id/logFile; appends to the old log
+      existing._killing = false; // stale flag must not swallow the new lifecycle's exits
+      delete existing._logBytes; // _appendLog re-seeds from statSync (logFile reused)
+      this.store.save();
+      await this._startChild(existing, wait);
+      return existing;
+    }
+    this.store.add(dot);
+    await this._startChild(dot, wait);
+    return dot;
   }
 
   async _startChild(dot, wait = true) {
@@ -124,6 +199,8 @@ export default class DotSupervisor {
 
     const ready = await this._waitHealthy(dot);
     if (!ready) {
+      const pending = this.restartTimers.get(dot.name);
+      if (pending) { clearTimeout(pending); this.restartTimers.delete(dot.name); }
       dot._killing = true; // this exit is ours; never route it through restart logic
       await this._killChild(dot, { force: true });
       this.children.delete(dot.name);
@@ -144,6 +221,7 @@ export default class DotSupervisor {
   async _waitHealthy(dot) {
     const deadline = Date.now() + this.opts.spawnTimeoutMs;
     while (Date.now() < deadline) {
+      if (dot._killing) return false; // kill() during in-flight spawn: stop polling now
       const child = this.children.get(dot.name);
       if (child && child.exitCode !== null) return false; // already dead
       try {
@@ -362,7 +440,7 @@ export default class DotSupervisor {
 
       if (pidAlive && !portHealthy) {
         console.warn(`[dots] "${dot.name}" pid ${dot.pid} alive but port ${dot.port} dead — respawning`);
-        try { process.kill(dot.pid, 'SIGTERM'); } catch { /* gone already */ }
+        await this._killAdopted(dot, {}); // group+pid probe: shells may not exec; bare-kill leaks the grandchild
         await this._respawn(dot);
         continue;
       }
@@ -390,13 +468,13 @@ export default class DotSupervisor {
     });
   }
 
-  /** Health probe + shape check: must answer JSON per the AgentAdapter /health contract. */
+  /** Health probe + shape check: JSON with a `status` field (spec risk-1 mitigation). */
   async _portHealthy(dot) {
     try {
       const res = await fetch(`http://127.0.0.1:${dot.port}/health`, { signal: AbortSignal.timeout(1500) });
       if (!res.ok) return false;
       const body = await res.json();
-      return body && typeof body === 'object';
+      return body && typeof body === 'object' && 'status' in body;
     } catch {
       return false;
     }
@@ -427,6 +505,7 @@ export default class DotSupervisor {
     }
     this.children.clear();
     this.adoptedPids.clear();
+    // Dots whose cleared timer never fired persist 'restarting' in dots.json — boot() revives them.
     for (const timer of this.restartTimers.values()) clearTimeout(timer);
     this.restartTimers.clear();
   }

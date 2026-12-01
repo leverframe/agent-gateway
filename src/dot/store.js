@@ -34,11 +34,16 @@ export default class DotStore {
     return this;
   }
 
-  /** Atomic write: tmp file + rename, same durability posture as the journal. */
+  /** Atomic write: tmp file + rename, same durability posture as the journal.
+   *  `_`-prefixed keys are runtime-only (e.g. _killing, _logBytes) — never persisted. */
   save() {
     fs.mkdirSync(path.dirname(this.path), { recursive: true });
     const tmp = `${this.path}.tmp`;
-    fs.writeFileSync(tmp, JSON.stringify(this.data, null, 2));
+    fs.writeFileSync(tmp, JSON.stringify(
+      this.data,
+      (key, value) => (key.startsWith('_') ? undefined : value),
+      2
+    ));
     fs.renameSync(tmp, this.path);
   }
 
