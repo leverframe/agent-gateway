@@ -31,6 +31,8 @@ export default class DotSupervisor {
     };
     this.children = new Map(); // name -> ChildProcess
     this.restartTimers = new Map(); // name -> pending restart timer
+    this.envs = new Map(); // name -> FULL spawn env (secrets included; never persisted)
+    this.adoptedPids = new Map(); // name -> pid adopted at boot (kill handle for orphans)
   }
 
   async spawn({ name, cmd, port = null, cwd = null, env = {}, wait = true }) {
@@ -66,13 +68,22 @@ export default class DotSupervisor {
       restarts: 0,
       lastExit: null,
       crashTimes: [],
-      env: Object.fromEntries(Object.entries(env).filter(([k]) =>
-        !k.toLowerCase().includes('token') && !k.toLowerCase().includes('key') && !k.toLowerCase().includes('secret'))),
+      // Secrets never touch disk: the full env lives only in supervisor memory
+      // (this.envs); dots.json gets the filtered copy. Post-gateway-restart
+      // respawns therefore lose spawn-time secret env — inherent to
+      // secrets-never-persisted.
+      env: DotSupervisor._filterEnv(env),
       logFile: path.join(this.opts.logsDir, `${id}-${name}.log`),
     };
+    this.envs.set(name, env);
     this.store.add(dot);
     await this._startChild(dot, wait);
     return dot;
+  }
+
+  static _filterEnv(env) {
+    return Object.fromEntries(Object.entries(env).filter(([k]) =>
+      !k.toLowerCase().includes('token') && !k.toLowerCase().includes('key') && !k.toLowerCase().includes('secret')));
   }
 
   async _startChild(dot, wait = true) {
@@ -84,7 +95,7 @@ export default class DotSupervisor {
       cwd: dot.cwd,
       detached: true,
       stdio: ['ignore', 'pipe', 'pipe'],
-      env: { ...process.env, ...dot.env },
+      env: { ...process.env, ...(this.envs.get(dot.name) ?? dot.env) },
       // Detached = own process group: shells don't reliably exec their command,
       // so TERM/KILL must hit the whole group (shell + real server) or the port
       // stays held. Orphan path handled in boot().
@@ -103,6 +114,7 @@ export default class DotSupervisor {
 
     const ready = await this._waitHealthy(dot);
     if (!ready) {
+      dot._killing = true; // this exit is ours; never route it through restart logic
       await this._killChild(dot, { force: true });
       this.children.delete(dot.name);
       dot.state = 'crashed';
@@ -172,6 +184,7 @@ export default class DotSupervisor {
   }
 
   _onExit(dot, code, signal) {
+    this._appendLog(dot, `\n===== exit ${new Date().toISOString()} (code: ${code}, signal: ${signal}) =====\n`);
     this.children.delete(dot.name);
     dot.lastExit = { code, signal, at: new Date().toISOString() };
 
@@ -210,7 +223,7 @@ export default class DotSupervisor {
       this.restartTimers.delete(dot.name);
       const fresh = this.store.get(dot.name);
       if (!fresh || fresh.state !== 'restarting') return; // killed while waiting
-      this._startChild(fresh).catch(() => {}); // failure already persisted + logged
+      this._startChild(fresh).catch((err) => console.error(`[dots] restart of "${dot.name}" failed: ${err.message}`)); // failure already persisted
     }, delay);
     this.restartTimers.set(dot.name, timer);
   }
@@ -228,7 +241,11 @@ export default class DotSupervisor {
 
   async _killChild(dot, { force = false } = {}) {
     const child = this.children.get(dot.name);
-    if (!child || child.exitCode !== null) return;
+    if (!child || child.exitCode !== null) {
+      // No live child handle — but a boot-adopted dot still needs its kill path.
+      if (this.adoptedPids.has(dot.name)) await this._killAdopted(dot, { force });
+      return;
+    }
     const pgid = process.platform === 'win32' ? null : -child.pid;
     const groupAlive = () => {
       if (pgid === null) return child.exitCode === null;
@@ -256,10 +273,37 @@ export default class DotSupervisor {
     }
   }
 
-  /** Poll until the process group is reaped (SIGKILL takes effect asynchronously). */
-  async _awaitGroupGone(groupAlive, capMs) {
+  /**
+   * Kill a dot we only know by pid (boot-adopted orphans). Adopted pids are
+   * not guaranteed process-group leaders (we didn't spawn them), so probe and
+   * signal BOTH the group and the bare pid, and require both to be gone.
+   */
+  async _killAdopted(dot, { force = false } = {}) {
+    const pid = this.adoptedPids.get(dot.name) ?? dot.pid;
+    if (!pid) return;
+    const pgid = process.platform === 'win32' ? null : -pid;
+    const alive = async () => {
+      if (pgid !== null) { try { process.kill(pgid, 0); return true; } catch { /* not a leader; fall through */ } }
+      try { process.kill(pid, 0); return true; } catch { return false; }
+    };
+    const signal = (sig) => {
+      if (pgid !== null) { try { process.kill(pgid, sig); } catch { /* not a leader */ } }
+      try { process.kill(pid, sig); } catch { /* gone */ }
+    };
+    if (!(await alive())) return;
+    signal(force ? 'SIGKILL' : 'SIGTERM');
+    const deadline = Date.now() + (force ? 2000 : TERM_GRACE_MS);
+    while ((await alive()) && Date.now() < deadline) {
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    if (await alive()) signal('SIGKILL');
+    await this._awaitGroupGone(alive, 2000);
+  }
+
+  /** Poll until the kill target is reaped (SIGKILL takes effect asynchronously). */
+  async _awaitGroupGone(alive, capMs) {
     const deadline = Date.now() + capMs;
-    while (groupAlive() && Date.now() < deadline) {
+    while ((await alive()) && Date.now() < deadline) {
       await new Promise((r) => setTimeout(r, 50));
     }
   }
@@ -275,6 +319,8 @@ export default class DotSupervisor {
     await this._killChild(dot, { force });
 
     this.children.delete(name);
+    this.envs.delete(name);
+    this.adoptedPids.delete(name);
     this.store.remove(name);
     return { name, id: dot.id, logFile: dot.logFile }; // log kept per spec §6
   }
@@ -300,6 +346,7 @@ export default class DotSupervisor {
 
       if (pidAlive && portHealthy) {
         console.log(`[dots] adopted orphan "${dot.name}" (pid ${dot.pid}, port ${dot.port})`);
+        this.adoptedPids.set(dot.name, dot.pid); // kill handle: this.children stays empty for adopted dots
         continue;
       }
 
@@ -359,16 +406,17 @@ export default class DotSupervisor {
   /** Gateway shutdown: TERM tree, grace, KILL stragglers. State stays 'running'
    *  in dots.json so boot() revives — composition of the journal/drain story. */
   async stopAll() {
-    const names = [...this.children.keys()];
+    const names = new Set([...this.children.keys(), ...this.adoptedPids.keys()]);
     for (const name of names) {
       const dot = this.store.get(name);
       if (dot) dot._killing = true;
     }
-    await Promise.allSettled(names.map((name) => this._killChild(this.store.get(name) ?? { name, pid: null }, {})));
+    await Promise.allSettled([...names].map((name) => this._killChild(this.store.get(name) ?? { name, pid: null }, {})));
     for (const child of this.children.values()) {
       try { if (child.exitCode === null) child.kill('SIGKILL'); } catch { /* gone */ }
     }
     this.children.clear();
+    this.adoptedPids.clear();
     for (const timer of this.restartTimers.values()) clearTimeout(timer);
     this.restartTimers.clear();
   }

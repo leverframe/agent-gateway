@@ -161,7 +161,9 @@ test('boot adopt: live pid + healthy port on record → adopted, no respawn', sk
   const tmp = tmpEnv();
   const cp = await import('node:child_process');
   const standalone = `node -e "const h=require('http');h.createServer((q,s)=>s.end(JSON.stringify({ok:true}))).listen(3181,'127.0.0.1')"`;
-  const child = cp.spawn(standalone, { shell: true });
+  const child = cp.spawn(standalone, { shell: true, detached: true });
+  // Group kill in teardown: shell:true means child.kill only stops the shell.
+  t.after(() => { try { process.kill(-child.pid, 'SIGKILL'); } catch { try { child.kill('SIGKILL'); } catch { /* gone */ } } });
   await new Promise((r) => setTimeout(r, 600)); // let it bind
 
   const store = new DotStore(tmp.statePath).load();
@@ -178,13 +180,14 @@ test('boot adopt: live pid + healthy port on record → adopted, no respawn', sk
   const dot = store.get('orphan');
   assert.equal(dot.state, 'running');
   assert.equal(dot.pid, child.pid); // adopted in place, not respawned
-  child.kill('SIGKILL');
+  await sup.kill('orphan');
 });
 
-test('boot stale-pid: pid alive but port dead → killed + respawned', skipWin, async () => {
+test('boot stale-pid: pid alive but port dead → killed + respawned', skipWin, async (t) => {
   const tmp = tmpEnv();
   const cp = await import('node:child_process');
-  const sleeper = cp.spawn('node -e "setTimeout(()=>{},60000)"', { shell: true });
+  const sleeper = cp.spawn('node -e "setTimeout(()=>{},60000)"', { shell: true, detached: true });
+  t.after(() => { try { process.kill(-sleeper.pid, 'SIGKILL'); } catch { try { sleeper.kill('SIGKILL'); } catch { /* gone */ } } });
   const store = new DotStore(tmp.statePath).load();
   store.data.dots.push({
     id: 'dace02', name: 'stale', state: 'running',
@@ -198,7 +201,6 @@ test('boot stale-pid: pid alive but port dead → killed + respawned', skipWin, 
   const dot = store.get('stale');
   assert.equal(dot.state, 'running');
   assert.notEqual(dot.pid, sleeper.pid); // fresh child
-  sleeper.kill('SIGKILL');
   await sup.kill('stale');
 });
 
@@ -234,4 +236,51 @@ test('stopAll: SIGTERMs every running dot and persists state for next boot', ski
   const { isPortFree } = await import('../../src/dot/store.js');
   assert.equal(await isPortFree(3193), true);
   assert.equal(await isPortFree(3194), true);
+});
+
+test('boot adopt: kill(name) stops the adopted process and frees the port', skipWin, async (t) => {
+  const tmp = tmpEnv();
+  const cp = await import('node:child_process');
+  const standalone = `node -e "const h=require('http');h.createServer((q,s)=>s.end(JSON.stringify({ok:true}))).listen(3184,'127.0.0.1')"`;
+  const child = cp.spawn(standalone, { shell: true, detached: true });
+  t.after(() => { try { process.kill(-child.pid, 'SIGKILL'); } catch { try { child.kill('SIGKILL'); } catch { /* gone */ } } });
+  await new Promise((r) => setTimeout(r, 600)); // let it bind
+
+  const store = new DotStore(tmp.statePath).load();
+  store.data.dots.push({
+    id: 'dace04', name: 'adoptkill', state: 'running',
+    cmd: standalone, cwd: tmp.dir, port: 3184, host: '127.0.0.1',
+    pid: child.pid, createdAt: new Date().toISOString(), startedAt: new Date(Date.now() - 60000).toISOString(),
+    restarts: 0, lastExit: null, crashTimes: [], logFile: path.join(tmp.logsDir, 'dace04-adoptkill.log'),
+  });
+  store.save();
+
+  const sup = new DotSupervisor(store, { logsDir: tmp.logsDir, spawnTimeoutMs: 3000 });
+  await sup.boot();
+  assert.equal(store.get('adoptkill').state, 'running');
+
+  const res = await sup.kill('adoptkill');
+  assert.equal(res.name, 'adoptkill');
+  const { isPortFree } = await import('../../src/dot/store.js');
+  let freed = false;
+  for (let i = 0; i < 20 && !freed; i++) {
+    freed = await isPortFree(3184);
+    if (!freed) await new Promise((r) => setTimeout(r, 100));
+  }
+  assert.equal(freed, true); // adopted pid actually stopped, not just untracked
+});
+
+test('spawn: full env kept in memory, only filtered env persisted', skipWin, async () => {
+  const tmp = tmpEnv();
+  const { store, sup } = makeSup(tmp, { spawnTimeoutMs: 800 });
+  await assert.rejects(
+    () => sup.spawn({ name: 'envy', cmd: SILENT_CMD, port: 3185, env: { MY_API_KEY: 'x', PLAIN: 'y' } }),
+    SpawnTimeoutError
+  );
+  assert.equal(sup.envs.get('envy').MY_API_KEY, 'x'); // full env lives in memory
+  assert.equal(sup.envs.get('envy').PLAIN, 'y');
+  assert.equal(store.get('envy').env.MY_API_KEY, undefined); // secret never hits disk
+  assert.equal(store.get('envy').env.PLAIN, 'y');
+  await sup.kill('envy');
+  assert.equal(sup.envs.has('envy'), false);
 });
