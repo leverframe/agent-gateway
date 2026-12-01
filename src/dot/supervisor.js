@@ -356,5 +356,20 @@ export default class DotSupervisor {
     }
   }
 
-  async stopAll() {}    // Task 12
+  /** Gateway shutdown: TERM tree, grace, KILL stragglers. State stays 'running'
+   *  in dots.json so boot() revives — composition of the journal/drain story. */
+  async stopAll() {
+    const names = [...this.children.keys()];
+    for (const name of names) {
+      const dot = this.store.get(name);
+      if (dot) dot._killing = true;
+    }
+    await Promise.allSettled(names.map((name) => this._killChild(this.store.get(name) ?? { name, pid: null }, {})));
+    for (const child of this.children.values()) {
+      try { if (child.exitCode === null) child.kill('SIGKILL'); } catch { /* gone */ }
+    }
+    this.children.clear();
+    for (const timer of this.restartTimers.values()) clearTimeout(timer);
+    this.restartTimers.clear();
+  }
 }

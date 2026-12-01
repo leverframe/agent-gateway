@@ -222,3 +222,16 @@ test('boot foreign-squatter: pid dead, port held by stranger → no kill, dot cr
   assert.equal(dot.state, 'crashed'); // parked, never auto-respawned into a stranger
   assert.ok(alerts.length >= 1);
 });
+
+test('stopAll: SIGTERMs every running dot and persists state for next boot', skipWin, async () => {
+  const tmp = tmpEnv();
+  const { sup, store } = makeSup(tmp);
+  await sup.spawn({ name: 'one', cmd: HEALTHY_CMD(3193), port: 3193 });
+  await sup.spawn({ name: 'two', cmd: HEALTHY_CMD(3194), port: 3194 });
+  await sup.stopAll();
+  assert.equal(store.get('one').state, 'running'); // kept for boot revive
+  assert.equal(store.get('two').state, 'running');
+  const { isPortFree } = await import('../../src/dot/store.js');
+  assert.equal(await isPortFree(3193), true);
+  assert.equal(await isPortFree(3194), true);
+});
