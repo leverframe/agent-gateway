@@ -3,64 +3,9 @@ import express from 'express';
 import path from 'path';
 import { fileURLToPath } from 'url';
 
-import config from '../config.js';
+import { agentStatus, checkAll, mergeDots, sendWebhook } from './monitor.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-
-// Fleet map from HEARTBEAT_AGENTS_JSON / heartbeat-agents.json
-const AGENTS = config.heartbeatAgents;
-if (AGENTS.length === 0) {
-  console.warn(
-    '[heartbeat] No agents configured. Set HEARTBEAT_AGENTS_JSON or create ' +
-    'heartbeat-agents.json (see heartbeat-agents.example.json).'
-  );
-}
-
-const agentStatus = new Map();
-AGENTS.forEach(a => agentStatus.set(a.name, { ...a, status: 'unknown', lastSeen: null, consecutiveFails: 0, latency: 0, ram: null, cpu: null }));
-
-async function pingAgent(agent) {
-  const start = Date.now();
-  try {
-    const res = await fetch(`http://${agent.host}:${agent.port}/health`, { signal: AbortSignal.timeout(3000) });
-    const data = await res.json();
-    return {
-      status: data.ok ? 'ok' : 'degraded',
-      latency: Date.now() - start,
-      ram: data.memory_used_mb || data.ram || null,
-      cpu: data.cpu_percent || data.cpu || null,
-      details: data
-    };
-  } catch {
-    return { status: 'down', latency: 3000, ram: null, cpu: null };
-  }
-}
-
-async function checkAll() {
-  const results = [];
-  for (const [name, state] of agentStatus) {
-    const result = await pingAgent(state);
-    const prev = state.status;
-    agentStatus.set(name, {
-      ...state,
-      ...result,
-      lastCheck: new Date().toISOString(),
-      lastSeen: result.status === 'ok' ? new Date().toISOString() : state.lastSeen,
-      consecutiveFails: result.status === 'ok' ? 0 : state.consecutiveFails + 1,
-      ramHistory: state.status === 'ok' ? [...(state.ramHistory || []).slice(-9), result.ram] : (state.ramHistory || []),
-      cpuHistory: state.status === 'ok' ? [...(state.cpuHistory || []).slice(-9), result.cpu] : (state.cpuHistory || []),
-      latencyHistory: state.status === 'ok' ? [...(state.latencyHistory || []).slice(-9), result.latency] : (state.latencyHistory || [])
-    });
-    results.push({ name, ...result, prev, changed: prev !== result.status });
-  }
-  return results;
-}
-
-function sendWebhook(msg) {
-  const url = process.env.HEARTBEAT_WEBHOOK_URL || process.env.WEBHOOK_URL;
-  if (!url) return;
-  fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ content: msg }) }).catch(() => {});
-}
 
 const app = express();
 // Serve static files from public directory
@@ -212,6 +157,7 @@ const port = parseInt(process.env.HEARTBEAT_PORT || '3001');
 app.listen(port, '0.0.0.0', () => console.log(`Heartbeat on :${port}`));
 
 cron.schedule('*/30 * * * * *', async () => {
+  mergeDots(agentStatus);
   const results = await checkAll();
   const changes = results.filter(r => r.changed);
   if (changes.length > 0) {
@@ -221,4 +167,5 @@ cron.schedule('*/30 * * * * *', async () => {
   }
 });
 
+mergeDots(agentStatus);
 checkAll().then(() => console.log('Initial check complete'));

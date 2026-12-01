@@ -79,3 +79,10 @@ Run tests: `node --test test/`
   check for partial side effects before re-running" instruction. Worth
   adding to agent prompts: when resuming after a restart, first check
   whether tool side effects already landed instead of blindly re-running.
+
+## Agent processes (dots)
+
+The journal protects messages and drain protects turns; dots extend the same story to
+processes: `data/dots.json` records each managed agent, boot adopts survivors after a
+hard kill, and the crash-loop breaker stops poison commands from burning CPU. Kill is
+the only removal verb — nothing disappears silently.

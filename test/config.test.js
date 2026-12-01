@@ -21,6 +21,8 @@ afterEach(() => {
   delete process.env.AGENTS_JSON;
   delete process.env.HEARTBEAT_AGENTS_JSON;
   delete process.env.DEFAULT_AGENT;
+  delete process.env.DISCORD_TEST_MODE;
+  delete process.env.GATEWAY_TEST_MODE;
 });
 
 function makeConfig(agentOverrides = {}) {
@@ -78,4 +80,18 @@ test('Router: empty DEFAULT_AGENT defaults to first agent', () => {
 test('Router: empty fleet yields null defaultAgent', () => {
   const router = new Router({ agents: [], routing: { defaultAgent: '', mentionPrefix: '@' } });
   assert.equal(router.defaultAgent, null);
+});
+
+// query suffix must be unique per env state — it cache-keys the module
+test('config: DISCORD_TEST_MODE=0 disables gateway.testMode when no GATEWAY_TEST_MODE', async () => {
+  process.env.DISCORD_TEST_MODE = '0';
+  const config = (await import('../src/config.js?test-mode-off')).default;
+  assert.equal(config.gateway.testMode, false);
+});
+
+test('config: GATEWAY_TEST_MODE=1 supersedes legacy DISCORD_TEST_MODE', async () => {
+  process.env.DISCORD_TEST_MODE = '0';
+  process.env.GATEWAY_TEST_MODE = '1';
+  const config = (await import('../src/config.js?test-mode-shared')).default;
+  assert.equal(config.gateway.testMode, true);
 });
