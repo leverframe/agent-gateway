@@ -8,6 +8,16 @@ import DiscordPlugin from '../plugins/DiscordPlugin.js';
 import Router from '../router/Router.js';
 import MessageJournal from './journal.js';
 
+// Plugin registry: platform adapters added here (X, Telegram, Slack...).
+// enabled(config) gates on config presence; create() builds the plugin.
+const PLUGIN_DEFS = [
+  {
+    name: 'discord',
+    enabled: (config) => Boolean(config.discord?.token),
+    create: (config, router, journal) => new DiscordPlugin(config.discord, router, journal),
+  },
+];
+
 export default class Gateway {
   constructor(config) {
     this.config = config;
@@ -62,23 +72,20 @@ export default class Gateway {
   }
 
   async _initPlugins() {
-    // Discord Plugin
-    if (this.config.discord?.token) {
-      const discord = new DiscordPlugin(this.config.discord, this.router, this.journal);
+    for (const def of PLUGIN_DEFS) {
+      if (!def.enabled(this.config)) continue;
+      const plugin = def.create(this.config, this.router, this.journal);
       try {
-        await discord.start();
-        this.plugins.set('discord', discord);
-        console.log('Discord plugin started');
+        await plugin.start();
+        this.plugins.set(def.name, plugin);
+        console.log(`${def.name} plugin started`);
       } catch (err) {
-        // A failing plugin (bad token, Discord outage at boot) must not
+        // A failing plugin (bad token, platform outage at boot) must not
         // take the whole gateway down — that turns one bad boot into a
         // restart loop with no working /health to observe it with.
-        console.error(`Discord plugin failed to start: ${err.message} — continuing without it`);
+        console.error(`${def.name} plugin failed to start: ${err.message} — continuing without it`);
       }
     }
-
-    // Future plugins: Slack, Telegram, API
-    // Each plugin gets Router instance for sending messages
   }
 
   /**
