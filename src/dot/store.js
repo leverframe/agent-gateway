@@ -14,7 +14,7 @@ const NAME_RE = /^[a-z][a-z0-9-]{1,31}$/;
 export default class DotStore {
   constructor(filePath) {
     this.path = filePath;
-    this.data = { version: 1, nextId: 1, dots: [] };
+    this.data = { version: 1, dots: [] };
   }
 
   load() {
@@ -54,7 +54,7 @@ export default class DotStore {
     return this.data.dots.find((d) => d.id === id) ?? null;
   }
 
-  /** Slug-validate + uniqueness-check against live AND tombstoned entries. */
+  /** Slug-validate + uniqueness-check: present-but-stopped (non-live) entries still block name reuse. */
   validateName(name) {
     if (!NAME_RE.test(name)) {
       throw new NameConflictError(
@@ -78,12 +78,16 @@ export default class DotStore {
   }
 
   add(dot) {
+    this.validateName(dot.name);
     this.data.dots.push(dot);
     this.save();
     return dot;
   }
 
   update(name, patch) {
+    if ('name' in patch || 'id' in patch) {
+      throw new Error('cannot patch identity fields');
+    }
     const dot = this.get(name);
     if (!dot) return null;
     Object.assign(dot, patch);

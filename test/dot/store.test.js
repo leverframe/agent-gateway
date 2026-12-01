@@ -70,12 +70,29 @@ test('name validation rejects bad slugs', () => {
   assert.equal(s.validateName('a1'), 'a1');
 });
 
-test('duplicate name (live or tombstoned) conflicts', () => {
+test('duplicate name (live or stopped) conflicts', () => {
   const s = new DotStore(tmpStorePath()).load();
   s.data.dots.push(makeDot('fran'));
   assert.throws(() => s.validateName('fran'), NameConflictError);
-  s.get('fran').state = 'stopped'; // tombstone still blocks
+  s.get('fran').state = 'stopped'; // stopped (non-live) entry still blocks reuse
   assert.throws(() => s.validateName('fran'), NameConflictError);
+});
+
+test('add rejects a duplicate name', () => {
+  const s = new DotStore(tmpStorePath()).load();
+  s.add(makeDot('fran'));
+  assert.throws(() => s.add(makeDot('fran')), NameConflictError);
+  assert.equal(s.list().length, 1);
+});
+
+test('update rejects patches to identity fields (name/id)', () => {
+  const s = new DotStore(tmpStorePath()).load();
+  s.add(makeDot('fran'));
+  assert.throws(() => s.update('fran', { name: 'peggy' }), /cannot patch identity fields/);
+  assert.throws(() => s.update('fran', { id: 'd99999' }), /cannot patch identity fields/);
+  s.update('fran', { restarts: 3 }); // non-identity patch still works
+  assert.equal(s.get('fran').restarts, 3);
+  assert.equal(s.get('fran').name, 'fran');
 });
 
 test('remove deletes the entry and reports success/failure', () => {
