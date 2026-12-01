@@ -24,6 +24,20 @@ test('main: gateway unreachable → exit code 2, not a stack trace', async () =>
   assert.equal(code, 2);
 });
 
+test('parseArgs: --help/-h anywhere wins over the verb switch and spawn requirements', () => {
+  assert.deepEqual(parseArgs(['--help']), { verb: 'help', opts: { help: true } });
+  assert.deepEqual(parseArgs(['spawn', '--help']), { verb: 'help', opts: { help: true } });
+  // flags parsed before -h ride along; help still wins
+  const mid = parseArgs(['spawn', '--name', 'fran', '-h']);
+  assert.equal(mid.verb, 'help');
+  assert.equal(mid.opts.help, true);
+});
+
+test('main: --help prints help and exits 0 without contacting the gateway', async () => {
+  const code = await main(['--help'], { gatewayUrl: 'http://127.0.0.1:1' });
+  assert.equal(code, 0);
+});
+
 test('main: unknown verb → usage + exit 1', async () => {
   const code = await main(['frobnicate'], { gatewayUrl: 'http://127.0.0.1:1', fetchImpl: globalThis.fetch });
   assert.equal(code, 1);

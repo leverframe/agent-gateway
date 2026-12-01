@@ -30,6 +30,11 @@ export function parseArgs(argv) {
     else positional.push(a);
   }
 
+  if (opts.help || verb === '-h' || verb === '--help') {
+    // --help/-h anywhere wins over the verb switch + spawn requirements
+    return { verb: 'help', opts: { ...opts, help: true } };
+  }
+
   if (!verb) throw new Error(usage); // bare `dot` prints usage, not `unknown verb "undefined"`
 
   switch (verb) {
@@ -69,8 +74,15 @@ export async function main(argv, { gatewayUrl = process.env.DOT_GATEWAY_URL || '
     console.error(err.message);
     return 1;
   }
-  if (parsed.opts?.help) {
-    console.log('dot — manage persistent agents on the gateway');
+  if (parsed.verb === 'help') {
+    console.log(
+      'dot — manage persistent agents on the gateway\n' +
+      '\n' +
+      '  dot spawn --name <slug> --cmd "<cmd>" [--port n] [--cwd dir] [--no-wait] [--env K=V]  register + supervise an agent\n' +
+      '  dot ls [--json]                                list managed dots\n' +
+      '  dot kill <name> [--force]                      stop and remove a dot (log kept)\n' +
+      "  dot logs <name> [-n lines] [--follow]          tail a dot's log"
+    );
     return 0;
   }
 

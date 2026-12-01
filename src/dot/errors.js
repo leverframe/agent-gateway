@@ -10,7 +10,6 @@ export class NameConflictError extends DotError {}
 export class ValidationError extends DotError {}
 export class PortCollisionError extends DotError {}
 export class SpawnTimeoutError extends DotError {}
-export class CrashLoopError extends DotError {}
 export class UnknownDotError extends DotError {}
 export class StateCorruptError extends DotError {}
 export class GatewayUnreachableError extends DotError {}

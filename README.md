@@ -77,7 +77,7 @@ npm run dot -- kill fran
 
 Requires the gateway process running (`DOT_GATEWAY_URL` defaults to `http://127.0.0.1:3000`).
 
-### Quick Start
+## Quick Start
 
 ```bash
 npm install
