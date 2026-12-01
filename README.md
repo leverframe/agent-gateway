@@ -1,7 +1,7 @@
 <div align="center">
   <img src="https://github.com/leverframe/agent-gateway/raw/master/assets/header.png" width="1280" alt="Agent Gateway">
   <br>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-BUSL--1.1-FFB000?style=flat-square&labelColor=111213" alt="License: BUSL-1.1"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-3DA639?style=flat-square&labelColor=111213" alt="License: MIT"></a>
 </div>
 
 ---

@@ -1,7 +1,7 @@
 # mcp-bridge
 
 [![npm version](https://img.shields.io/npm/v/@leverframe/mcp-bridge?style=flat-square&labelColor=111213)](https://www.npmjs.com/package/@leverframe/mcp-bridge)
-[![license](https://img.shields.io/badge/license-BUSL--1.1-FFB000?style=flat-square&labelColor=111213)](https://github.com/leverframe/agent-gateway/blob/master/LICENSE)
+[![license](https://img.shields.io/badge/license-MIT-3DA639?style=flat-square&labelColor=111213)](https://github.com/leverframe/agent-gateway/blob/master/LICENSE)
 
 Consume stdio MCP servers over plain REST. One command, no VPN, no client SDK.
 
