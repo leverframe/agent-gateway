@@ -207,7 +207,11 @@ export default class DotSupervisor {
     if (!dot) throw new Error(`no dot "${name}"`);
     try {
       const raw = fs.readFileSync(dot.logFile, 'utf8');
-      return raw.split('\n').slice(-n).join('\n');
+      const lines = raw.split('\n');
+      // A trailing newline is not a line: without this, the empty final element
+      // consumes one slot of slice(-n) and `?lines=N` returns N-1 real lines.
+      if (lines.length > 1 && lines[lines.length - 1] === '') lines.pop();
+      return lines.slice(-n).join('\n');
     } catch {
       return '(no log yet)';
     }

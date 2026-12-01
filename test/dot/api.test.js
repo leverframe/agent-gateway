@@ -32,6 +32,9 @@ async function makeApp() {
 test('POST /dots/spawn → 201 with endpoint; duplicate → 409', skipWin, async (t) => {
   const { base, sup, cleanup } = await makeApp();
   t.after(cleanup);
+  // Guarantee cleanup even when an assertion above fails — a leaked detached
+  // child holds the file's event loop open and hangs the whole CI run.
+  t.after(() => sup.kill('fran').catch(() => {}));
   const res = await fetch(`${base}/dots/spawn`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ name: 'fran', cmd: HEALTHY(3191), port: 3191 }),
@@ -64,6 +67,7 @@ test('GET /dots lists state; unknown dot → 404 with known names', async (t) =>
 test('DELETE /dots/:name kills; ?force=1 shortcut', skipWin, async (t) => {
   const { base, sup, cleanup } = await makeApp();
   t.after(cleanup);
+  t.after(() => sup.kill('victim').catch(() => {})); // no leak if an assert fails before DELETE
   await sup.spawn({ name: 'victim', cmd: HEALTHY(3192), port: 3192 });
   const del = await fetch(`${base}/dots/victim`, { method: 'DELETE' });
   assert.equal(del.status, 200);
@@ -76,6 +80,9 @@ test('DELETE /dots/:name kills; ?force=1 shortcut', skipWin, async (t) => {
 test('GET /dots/:name/logs returns last N lines; ?lines=5 honored', skipWin, async (t) => {
   const { base, sup, cleanup } = await makeApp();
   t.after(cleanup);
+  // CI-hang guard: an assertion failure here used to skip the kill below,
+  // leaking the detached child and keeping this file's event loop alive forever.
+  t.after(() => sup.kill('logger').catch(() => {}));
   const dot = await sup.spawn({ name: 'logger', cmd: HEALTHY(3191), port: 3191 });
   sup._appendLog(dot, 'line1\nline2\nline3\nline4\nline5\nline6\n');
   const res = await fetch(`${base}/dots/logger/logs?lines=3`);
