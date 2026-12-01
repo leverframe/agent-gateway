@@ -1,5 +1,5 @@
 {
-  "license": "BUSL-1.1",
+  "license": "MIT",
   "name": "agent-gateway",
   "version": "1.0.0",
   "description": "Plugin-based gateway for AI agent fleet",
