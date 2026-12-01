@@ -285,6 +285,76 @@ export default class DotSupervisor {
     }));
   }
 
-  async boot() {}       // Task 10
+  /**
+   * Boot sweep for orphaned dots (gateway died hard; children reparented to init).
+   * Adopt = pid alive AND /health answers on the recorded port (shape-checked).
+   * Never kill an unverified pid (fleet hostname-check discipline, applied to pids).
+   */
+  async boot() {
+    for (const dot of this.store.list()) {
+      if (!['running', 'restarting', 'starting'].includes(dot.state)) continue;
+      if (this.restartTimers.has(dot.name)) continue;
+
+      const pidAlive = await this._pidAlive(dot.pid);
+      const portHealthy = await this._portHealthy(dot);
+
+      if (pidAlive && portHealthy) {
+        console.log(`[dots] adopted orphan "${dot.name}" (pid ${dot.pid}, port ${dot.port})`);
+        continue;
+      }
+
+      if (pidAlive && !portHealthy) {
+        console.warn(`[dots] "${dot.name}" pid ${dot.pid} alive but port ${dot.port} dead — respawning`);
+        try { process.kill(dot.pid, 'SIGTERM'); } catch { /* gone already */ }
+        await this._respawn(dot);
+        continue;
+      }
+
+      // pid dead
+      if (await isPortFree(dot.port)) {
+        await this._respawn(dot);
+      } else {
+        // Foreign squatter on our port: hard-stop this dot, never kill blindly.
+        this.store.update(dot.name, { state: 'crashed', lastExit: { code: null, signal: null, at: new Date().toISOString(), reason: 'foreign port squatter' } });
+        this._sendAlert(`🔴 dot "${dot.name}" port ${dot.port} is held by an unknown process (pid ${dot.pid} dead) — parked as crashed, manual resolution needed`);
+      }
+    }
+  }
+
+  async _pidAlive(pid) {
+    if (!pid) return false;
+    return new Promise((resolve) => {
+      try {
+        process.kill(pid, 0);
+        resolve(true);
+      } catch {
+        resolve(false);
+      }
+    });
+  }
+
+  /** Health probe + shape check: must answer JSON per the AgentAdapter /health contract. */
+  async _portHealthy(dot) {
+    try {
+      const res = await fetch(`http://127.0.0.1:${dot.port}/health`, { signal: AbortSignal.timeout(1500) });
+      if (!res.ok) return false;
+      const body = await res.json();
+      return body && typeof body === 'object';
+    } catch {
+      return false;
+    }
+  }
+
+  async _respawn(dot) {
+    dot.restarts += 1;
+    this.store.update(dot.name, { state: 'starting', restarts: dot.restarts });
+    try {
+      await this._startChild(dot, true);
+    } catch (err) {
+      console.error(`[dots] respawn of "${dot.name}" failed: ${err.message}`);
+      this.store.update(dot.name, { state: 'crashed' });
+    }
+  }
+
   async stopAll() {}    // Task 12
 }

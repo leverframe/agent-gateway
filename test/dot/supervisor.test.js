@@ -156,3 +156,69 @@ test('kill: child ignoring SIGTERM gets SIGKILL after grace', skipWin, async () 
   const { isPortFree } = await import('../../src/dot/store.js');
   assert.equal(await isPortFree(3179), true);
 });
+
+test('boot adopt: live pid + healthy port on record → adopted, no respawn', skipWin, async (t) => {
+  const tmp = tmpEnv();
+  const cp = await import('node:child_process');
+  const standalone = `node -e "const h=require('http');h.createServer((q,s)=>s.end(JSON.stringify({ok:true}))).listen(3181,'127.0.0.1')"`;
+  const child = cp.spawn(standalone, { shell: true });
+  await new Promise((r) => setTimeout(r, 600)); // let it bind
+
+  const store = new DotStore(tmp.statePath).load();
+  store.data.dots.push({
+    id: 'dace01', name: 'orphan', state: 'running',
+    cmd: standalone, cwd: tmp.dir, port: 3181, host: '127.0.0.1',
+    pid: child.pid, createdAt: new Date().toISOString(), startedAt: new Date(Date.now() - 60000).toISOString(),
+    restarts: 0, lastExit: null, crashTimes: [], logFile: path.join(tmp.logsDir, 'dace01-orphan.log'),
+  });
+  store.save();
+
+  const sup = new DotSupervisor(store, { logsDir: tmp.logsDir, spawnTimeoutMs: 3000 });
+  await sup.boot();
+  const dot = store.get('orphan');
+  assert.equal(dot.state, 'running');
+  assert.equal(dot.pid, child.pid); // adopted in place, not respawned
+  child.kill('SIGKILL');
+});
+
+test('boot stale-pid: pid alive but port dead → killed + respawned', skipWin, async () => {
+  const tmp = tmpEnv();
+  const cp = await import('node:child_process');
+  const sleeper = cp.spawn('node -e "setTimeout(()=>{},60000)"', { shell: true });
+  const store = new DotStore(tmp.statePath).load();
+  store.data.dots.push({
+    id: 'dace02', name: 'stale', state: 'running',
+    cmd: HEALTHY_CMD(3182), cwd: tmp.dir, port: 3182, host: '127.0.0.1',
+    pid: sleeper.pid, createdAt: new Date().toISOString(), startedAt: new Date().toISOString(),
+    restarts: 0, lastExit: null, crashTimes: [], logFile: path.join(tmp.logsDir, 'dace02-stale.log'),
+  });
+  store.save();
+  const sup = new DotSupervisor(store, { logsDir: tmp.logsDir, spawnTimeoutMs: 3000 });
+  await sup.boot();
+  const dot = store.get('stale');
+  assert.equal(dot.state, 'running');
+  assert.notEqual(dot.pid, sleeper.pid); // fresh child
+  sleeper.kill('SIGKILL');
+  await sup.kill('stale');
+});
+
+test('boot foreign-squatter: pid dead, port held by stranger → no kill, dot crashed, alert', skipWin, async (t) => {
+  const tmp = tmpEnv();
+  const stranger = http.createServer().listen(3183, '127.0.0.1');
+  t.after(() => stranger.close());
+  const store = new DotStore(tmp.statePath).load();
+  store.data.dots.push({
+    id: 'dace03', name: 'squat', state: 'running',
+    cmd: HEALTHY_CMD(3183), cwd: tmp.dir, port: 3183, host: '127.0.0.1',
+    pid: 999999, createdAt: new Date().toISOString(), startedAt: new Date().toISOString(),
+    restarts: 0, lastExit: null, crashTimes: [], logFile: path.join(tmp.logsDir, 'dace03-squat.log'),
+  });
+  store.save();
+  const alerts = [];
+  const sup = new DotSupervisor(store, { logsDir: tmp.logsDir, spawnTimeoutMs: 3000 });
+  sup._sendAlert = async (m) => alerts.push(m);
+  await sup.boot();
+  const dot = store.get('squat');
+  assert.equal(dot.state, 'crashed'); // parked, never auto-respawned into a stranger
+  assert.ok(alerts.length >= 1);
+});
