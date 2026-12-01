@@ -38,6 +38,17 @@ function makeSup(tmp, overrides = {}) {
   return { store, sup };
 }
 
+/** Poll a store-derived value until the predicate holds (or deadline; caller asserts). */
+async function waitFor(getter, predicate, timeoutMs) {
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    const v = getter();
+    if (predicate(v)) return v;
+    if (Date.now() > deadline) return v;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+}
+
 test('spawn happy path: reaches running, pid+port persisted', skipWin, async () => {
   const tmp = tmpEnv();
   const { store, sup } = makeSup(tmp);
@@ -87,4 +98,35 @@ test('spawn: duplicate name rejected before any process starts', skipWin, async 
     (e) => e.name === 'NameConflictError');
   await sup.kill('dup');
   assert.equal(a.name, 'dup');
+});
+
+test('exit → backoff restart, restarts increments, state returns to running', skipWin, async () => {
+  const tmp = tmpEnv();
+  const flappy = `node -e "const h=require('http');const s=h.createServer((q,r)=>r.end(JSON.stringify({ok:true})));s.listen(3176,'127.0.0.1');setTimeout(()=>process.exit(1),400)"`;
+  const { sup } = makeSup(tmp, { spawnTimeoutMs: 6000, backoffBaseMs: 50 });
+  const dot = await sup.spawn({ name: 'flappy', cmd: flappy, port: 3176 });
+  assert.equal(dot.state, 'running');
+  const after = await waitFor(() => sup.store.get('flappy'),
+    (d) => d.restarts >= 1 && d.state === 'running', 10000);
+  assert.ok(after.restarts >= 1, `expected restarts>=1, got ${after.restarts}`);
+  assert.equal(after.state, 'running');
+  await sup.kill('flappy');
+});
+
+test('crash-loop breaker: rapid crashes → crashed, no more restarts, alert fired', skipWin, async () => {
+  const tmp = tmpEnv();
+  const webhooks = [];
+  const { sup } = makeSup(tmp, {
+    spawnTimeoutMs: 6000, backoffBaseMs: 20, crashLoopWindowMs: 20000, crashLoopMax: 3,
+    webhookUrl: 'http://127.0.0.1:39999/hook',
+  });
+  sup._sendAlert = async (msg) => webhooks.push(msg); // inject transport
+  const poison = `node -e "const h=require('http');const s=h.createServer((q,r)=>r.end(JSON.stringify({ok:true})));s.listen(3177,'127.0.0.1');setTimeout(()=>process.exit(2),250)"`;
+  const spawned = await sup.spawn({ name: 'poison', cmd: poison, port: 3177 });
+  assert.equal(spawned.state, 'running');
+  const dot = await waitFor(() => sup.store.get('poison'),
+    (d) => d.state === 'crashed', 15000);
+  assert.equal(dot.state, 'crashed');
+  assert.ok(webhooks.length >= 1);
+  assert.ok(webhooks[0].includes('poison'));
 });

@@ -172,7 +172,58 @@ export default class DotSupervisor {
   }
 
   _onExit(dot, code, signal) {
-    // Implemented in Task 8
+    this.children.delete(dot.name);
+    dot.lastExit = { code, signal, at: new Date().toISOString() };
+
+    // Ignore exits we caused ourselves (kill paths manage their own state).
+    if (dot._killing) {
+      dot._killing = false;
+      return;
+    }
+
+    dot.crashTimes.push(Date.now());
+    dot.crashTimes = dot.crashTimes.filter(
+      (t) => Date.now() - t < this.opts.crashLoopWindowMs
+    );
+
+    if (dot.crashTimes.length > this.opts.crashLoopMax) {
+      dot.state = 'crashed'; // breaker tripped: no auto-restart, explicit respawn
+      this.store.update(dot.name, { state: dot.state, lastExit: dot.lastExit, crashTimes: dot.crashTimes });
+      this._sendAlert(`🔴 dot "${dot.name}" crash-looped (${dot.crashTimes.length} exits in ${Math.round(this.opts.crashLoopWindowMs / 1000)}s) — breaker tripped, respawn with: dot spawn --name ${dot.name}`);
+      return;
+    }
+
+    // Exponential backoff: 1s, 2s, 4s … cap; reset after stable running.
+    const stableMs = dot.startedAt ? Date.now() - Date.parse(dot.startedAt) : 0;
+    const reset = stableMs > this.opts.stableResetMs;
+    dot.restarts = reset ? 1 : dot.restarts + 1;
+    const delay = Math.min(
+      this.opts.backoffBaseMs * 2 ** (dot.restarts - 1),
+      this.opts.backoffCapMs
+    );
+    dot.state = 'restarting';
+    this.store.update(dot.name, {
+      state: dot.state, restarts: dot.restarts, lastExit: dot.lastExit, crashTimes: dot.crashTimes,
+    });
+
+    const timer = setTimeout(() => {
+      this.restartTimers.delete(dot.name);
+      const fresh = this.store.get(dot.name);
+      if (!fresh || fresh.state !== 'restarting') return; // killed while waiting
+      this._startChild(fresh).catch(() => {}); // failure already persisted + logged
+    }, delay);
+    this.restartTimers.set(dot.name, timer);
+  }
+
+  _sendAlert(msg) {
+    const url = this.opts.webhookUrl;
+    if (!url) { console.warn('[dots]', msg); return; }
+    fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ content: msg }),
+      signal: AbortSignal.timeout(5000),
+    }).catch((err) => console.warn('[dots] alert webhook failed:', err.message));
   }
 
   async _killChild(dot, { force = false } = {}) {
@@ -205,6 +256,9 @@ export default class DotSupervisor {
     // Minimal for Task 7 tests; completed in Task 9.
     const dot = this.store.get(name);
     if (!dot) throw new UnknownDotError(`unknown dot "${name}"`);
+    const timer = this.restartTimers.get(name);
+    if (timer) { clearTimeout(timer); this.restartTimers.delete(name); }
+    dot._killing = true;
     await this._killChild(dot, { force });
     this.children.delete(name);
     this.store.remove(name);
