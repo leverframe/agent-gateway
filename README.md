@@ -1,12 +1,26 @@
 <div align="center">
   <img src="https://github.com/leverframe/agent-gateway/raw/master/assets/header.png" width="1280" alt="Agent Gateway">
   <br>
+  <a href="https://www.npmjs.com/package/@leverframe/mcp-bridge"><img src="https://img.shields.io/npm/v/@leverframe/mcp-bridge?style=flat-square&labelColor=111213" alt="npm: @leverframe/mcp-bridge"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-3DA639?style=flat-square&labelColor=111213" alt="License: MIT"></a>
+  <img src="https://img.shields.io/badge/node-%3E%3D18-3DA639?style=flat-square&labelColor=111213" alt="Node.js 18+">
 </div>
 
 ---
 
-Infrastructure for running a fleet of AI agents. Two components:
+Infrastructure for running a fleet of AI agents: consume MCP tools over plain REST. Fleet gateway + heartbeat included.
+
+Any stdio MCP server over plain REST — no install, no config to try it:
+
+```bash
+npx @leverframe/mcp-bridge        # serving /health on :5555
+```
+
+```bash
+curl http://localhost:5555/health
+```
+
+Two components:
 
 1. **MCP Bridge** — lets agent platforms that only expose tools (MCP _servers_) also _consume_ external MCP tools (Linear, GitHub, anything with a stdio server) through a plain HTTP API. Run it anywhere: localhost, a VPS, a container.
 2. **Agent Gateway** — plugin-based gateway that routes platform messages (Discord today; Slack/Telegram/API planned) to a fleet of HTTP-addressable agents, plus a heartbeat monitor that watches fleet health and alerts when agents degrade.
@@ -32,7 +46,7 @@ HTTP POST /linear/search_issues ──► stdio JSON-RPC ──► Linear MCP se
 
 **Status:** reference implementation + full deployment docs. Ran in production from 2026-05-13; the previous host was retired — redeploy with the deployment guide (everything needed lives in these docs).
 
-The runnable bridge package lives at [`mcp-bridge/`](./mcp-bridge/) — `npm install && npm start` and it's serving on :5555.
+The runnable bridge package lives at [`mcp-bridge/`](./mcp-bridge/) — `npx @leverframe/mcp-bridge` from anywhere and it's serving on :5555, or `npm install && npm start` inside the directory.
 
 <img src="assets/terminal-demo.gif" width="820" alt="mcp-bridge demo: install, point servers.json at any stdio MCP server, call tools over REST">
 

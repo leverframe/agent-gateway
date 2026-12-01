@@ -1,6 +1,6 @@
 {
   "name": "@leverframe/mcp-bridge",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "type": "module",
   "license": "MIT",
   "publishConfig": {
@@ -9,7 +9,7 @@
   "description": "HTTP-to-stdio bridge: consume stdio MCP servers (Linear, GitHub, anything) via plain REST. Lets MCP-server-only agent platforms call external MCP tools.",
   "main": "src/server.js",
   "bin": {
-    "mcp-bridge": "src/server.js"
+    "mcp-bridge": "bin/cli.mjs"
   },
   "scripts": {
     "start": "node src/server.js",
