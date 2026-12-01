@@ -1,0 +1,100 @@
+/**
+ * DotStore — persistent state for managed dots (data/dots.json).
+ * Pure state: ids, names, ports-on-file. No process knowledge.
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+
+import { NameConflictError, StateCorruptError } from './errors.js';
+
+const NAME_RE = /^[a-z][a-z0-9-]{1,31}$/;
+
+export default class DotStore {
+  constructor(filePath) {
+    this.path = filePath;
+    this.data = { version: 1, nextId: 1, dots: [] };
+  }
+
+  load() {
+    let raw;
+    try {
+      raw = fs.readFileSync(this.path, 'utf8');
+    } catch {
+      return this; // missing file = empty store
+    }
+    try {
+      this.data = JSON.parse(raw);
+    } catch (err) {
+      throw new StateCorruptError(
+        `${this.path} is not valid JSON (${err.message}). Fix or remove the file, then restart.`
+      );
+    }
+    return this;
+  }
+
+  /** Atomic write: tmp file + rename, same durability posture as the journal. */
+  save() {
+    fs.mkdirSync(path.dirname(this.path), { recursive: true });
+    const tmp = `${this.path}.tmp`;
+    fs.writeFileSync(tmp, JSON.stringify(this.data, null, 2));
+    fs.renameSync(tmp, this.path);
+  }
+
+  list() {
+    return this.data.dots;
+  }
+
+  get(name) {
+    return this.data.dots.find((d) => d.name === name) ?? null;
+  }
+
+  byId(id) {
+    return this.data.dots.find((d) => d.id === id) ?? null;
+  }
+
+  /** Slug-validate + uniqueness-check against live AND tombstoned entries. */
+  validateName(name) {
+    if (!NAME_RE.test(name)) {
+      throw new NameConflictError(
+        `invalid name "${name}": must match /^[a-z][a-z0-9-]{1,31}$/ (lowercase, starts with a letter)`
+      );
+    }
+    const existing = this.get(name);
+    if (existing) {
+      throw new NameConflictError(`name "${name}" already in use (state: ${existing.state})`);
+    }
+    return name;
+  }
+
+  /** d + 5 hex chars, collision-checked against live set. */
+  allocateId() {
+    let id;
+    do {
+      id = 'd' + crypto.randomBytes(3).toString('hex').slice(0, 5);
+    } while (this.byId(id));
+    return id;
+  }
+
+  add(dot) {
+    this.data.dots.push(dot);
+    this.save();
+    return dot;
+  }
+
+  update(name, patch) {
+    const dot = this.get(name);
+    if (!dot) return null;
+    Object.assign(dot, patch);
+    this.save();
+    return dot;
+  }
+
+  remove(name) {
+    const i = this.data.dots.findIndex((d) => d.name === name);
+    if (i === -1) return false;
+    this.data.dots.splice(i, 1);
+    this.save();
+    return true;
+  }
+}
