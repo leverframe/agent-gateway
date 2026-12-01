@@ -9,7 +9,8 @@
     "start": "node src/index.js",
     "dev": "node --watch src/index.js",
     "heartbeat": "node src/heartbeat/server.js",
-    "heartbeat:dev": "node --watch src/heartbeat/server.js"
+    "heartbeat:dev": "node --watch src/heartbeat/server.js",
+    "test": "node --test test/*.test.js"
   },
   "dependencies": {
     "discord.js": "^14.28.1",
