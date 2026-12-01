@@ -7,6 +7,7 @@ export class DotError extends Error {
   }
 }
 export class NameConflictError extends DotError {}
+export class ValidationError extends DotError {}
 export class PortCollisionError extends DotError {}
 export class SpawnTimeoutError extends DotError {}
 export class CrashLoopError extends DotError {}

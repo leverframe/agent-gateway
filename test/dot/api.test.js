@@ -87,6 +87,28 @@ test('GET /dots/:name/logs returns last N lines; ?lines=5 honored', skipWin, asy
   await sup.kill('logger');
 });
 
+test('POST /dots/spawn with missing name/cmd → 400 JSON ValidationError (no stack leak)', async (t) => {
+  const { base, cleanup } = await makeApp();
+  t.after(cleanup);
+  const res = await fetch(`${base}/dots/spawn`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: 'okname' }), // no cmd
+  });
+  assert.equal(res.status, 400);
+  const body1 = await res.json();
+  assert.equal(body1.error, 'ValidationError');
+  assert.ok(body1.reason.includes('cmd'));
+
+  const res2 = await fetch(`${base}/dots/spawn`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ cmd: 'x' }), // no name
+  });
+  assert.equal(res2.status, 400);
+  const body2 = await res2.json();
+  assert.equal(body2.error, 'ValidationError');
+  assert.ok(body2.reason.includes('name'));
+});
+
 test('Gateway wiring: real boot — /health has dots; /dots/spawn parses JSON body', async (t) => {
   const { default: Gateway } = await import('../../src/gateway/Gateway.js');
   const fs = await import('node:fs');

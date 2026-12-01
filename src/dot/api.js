@@ -2,7 +2,7 @@
  * mountDots — express surface for the dot primitive.
  * Error → status map: 409 conflict, 404 unknown, 504 spawn timeout.
  */
-import { DotError, NameConflictError, PortCollisionError, SpawnTimeoutError, UnknownDotError } from './errors.js';
+import { DotError, NameConflictError, PortCollisionError, SpawnTimeoutError, UnknownDotError, ValidationError } from './errors.js';
 
 function toPublic(dot) {
   const { name, id, state, port, host, pid, restarts, startedAt, createdAt, cmd, cwd, logFile } = dot;
@@ -18,6 +18,12 @@ export function mountDots(app, supervisor) {
   app.post('/dots/spawn', async (req, res) => {
     try {
       const { name, cmd, port, cwd, env, wait = true } = req.body ?? {};
+      if (typeof name !== 'string' || name.length === 0) {
+        throw new ValidationError('name is required and must be a non-empty string');
+      }
+      if (typeof cmd !== 'string' || cmd.length === 0) {
+        throw new ValidationError('cmd is required and must be a non-empty string');
+      }
       const dot = await supervisor.spawn({ name, cmd, port: port ?? null, cwd, env: env ?? {}, wait });
       res.status(201).json(toPublic(dot));
     } catch (err) {
