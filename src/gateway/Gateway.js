@@ -7,6 +7,9 @@ import express from 'express';
 import DiscordPlugin from '../plugins/DiscordPlugin.js';
 import Router from '../router/Router.js';
 import MessageJournal from './journal.js';
+import DotStore from '../dot/store.js';
+import DotSupervisor from '../dot/supervisor.js';
+import { mountDots } from '../dot/api.js';
 
 // Plugin registry: platform adapters added here (X, Telegram, Slack...).
 // enabled(config) gates on config presence; create() builds the plugin.
@@ -26,6 +29,11 @@ export default class Gateway {
     this.plugins = new Map();
     this.router = new Router(config);
     this.journal = new MessageJournal(config.journalPath);
+    // Dot primitive: state + supervisor are gateway-lifecycle pieces.
+    this.store = new DotStore(config.dotStorePath || 'data/dots.json');
+    this.supervisor = new DotSupervisor(this.store, {
+      logsDir: config.dotLogsDir || 'data/logs',
+    });
     this.server = null;
   }
 
@@ -44,6 +52,7 @@ export default class Gateway {
         plugins: Array.from(this.plugins.keys()),
         agents,
         journal: this.journal.stats(),
+        dots: this.supervisor.summary(),
       });
     });
 
@@ -61,10 +70,16 @@ export default class Gateway {
       });
     });
 
+    this.store.load();
+    mountDots(this.app, this.supervisor);
+
     // Start HTTP server
     this.server = this.app.listen(this.config.port, this.config.host, () => {
       console.log(`Gateway HTTP server listening on ${this.config.host}:${this.config.port}`);
     });
+
+    // Orphan sweep before plugins: revive/adopt dots from a hard-killed run.
+    await this.supervisor.boot();
 
     // Initialize plugins
     await this._initPlugins();
@@ -130,6 +145,8 @@ export default class Gateway {
 
   async shutdown() {
     console.log('Shutting down gateway...');
+
+    await this.supervisor.stopAll();
 
     // Drain in-flight messages first so a planned restart does not kill
     // turns mid-flight (unplanned crashes are covered by the journal).
