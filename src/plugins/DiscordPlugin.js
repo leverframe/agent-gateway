@@ -4,6 +4,7 @@
  */
 
 import { Client, GatewayIntentBits } from 'discord.js';
+import { parseAgentTarget } from './parse-target.js';
 
 export default class DiscordPlugin {
   constructor(config, router, journal) {
@@ -106,29 +107,17 @@ export default class DiscordPlugin {
   }
 
   _parseTarget(message) {
-    const { mentionPrefix } = this.router.config.routing;
-
-    // Check for plain @agent format (e.g., "@lucy hello")
-    const textMatch = message.content.match(new RegExp(`^${mentionPrefix}(\\w+)`, 'i'));
-    if (textMatch) {
-      return textMatch[1].toLowerCase();
-    }
-
-    // Check for Discord user mention (<@USER_ID>)
-    const mentionMatch = message.content.match(/<@!?(\d+)>/);
-    if (mentionMatch) {
-      // Try to resolve user to agent name (Discord username == agent name)
-      const mentionedUser = message.mentions.users.get(mentionMatch[1]);
-      if (mentionedUser) {
+    return parseAgentTarget(message.content, this.router, {
+      // Discord-specific: resolve <@USER_ID> to agent name (Discord username == agent name)
+      extraMentionResolver: (content) => {
+        const mentionMatch = content.match(/<@!?(\d+)>/);
+        if (!mentionMatch) return null;
+        const mentionedUser = message.mentions.users.get(mentionMatch[1]);
+        if (!mentionedUser) return null;
         const username = mentionedUser.username.toLowerCase();
-        if (this.router.agents.has(username)) {
-          return username;
-        }
-      }
-    }
-
-    // Default agent (may be null when no fleet is configured)
-    return this.router.defaultAgent;
+        return this.router.agents.has(username) ? username : null;
+      },
+    });
   }
 
   async start() {
