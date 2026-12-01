@@ -82,6 +82,7 @@ test('Router: empty fleet yields null defaultAgent', () => {
   assert.equal(router.defaultAgent, null);
 });
 
+// query suffix must be unique per env state — it cache-keys the module
 test('config: DISCORD_TEST_MODE=0 disables gateway.testMode when no GATEWAY_TEST_MODE', async () => {
   process.env.DISCORD_TEST_MODE = '0';
   const config = (await import('../src/config.js?test-mode-off')).default;

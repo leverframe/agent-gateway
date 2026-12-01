@@ -40,9 +40,6 @@ export default {
     token: process.env.DISCORD_BOT_TOKEN,
     clientId: process.env.DISCORD_CLIENT_ID,
     guildId: process.env.DISCORD_GUILD_ID,
-    // Test mode echoes every message back and skips agent routing (the
-    // pre-existing short-circuit behavior). Set DISCORD_TEST_MODE=0 to route.
-    testMode: process.env.DISCORD_TEST_MODE !== '0',
   },
 
   // Restart safety
