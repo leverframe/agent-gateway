@@ -130,3 +130,29 @@ test('crash-loop breaker: rapid crashes → crashed, no more restarts, alert fir
   assert.ok(webhooks.length >= 1);
   assert.ok(webhooks[0].includes('poison'));
 });
+
+test('kill: SIGTERM removes entry, port freed, unknown name rejected', skipWin, async () => {
+  const tmp = tmpEnv();
+  const { sup } = makeSup(tmp);
+  const dot = await sup.spawn({ name: 'victim', cmd: HEALTHY_CMD(3178), port: 3178 });
+  assert.equal(dot.state, 'running');
+
+  await sup.kill('victim');
+  assert.equal(sup.store.get('victim'), null);
+  const { isPortFree } = await import('../../src/dot/store.js');
+  assert.equal(await isPortFree(3178), true);
+
+  await assert.rejects(() => sup.kill('ghost'), UnknownDotError);
+});
+
+test('kill: child ignoring SIGTERM gets SIGKILL after grace', skipWin, async () => {
+  const tmp = tmpEnv();
+  const stubborn = `node -e "process.on('SIGTERM',()=>{});const h=require('http');h.createServer((q,s)=>s.end(JSON.stringify({ok:true}))).listen(3179,'127.0.0.1')"`;
+  const { sup } = makeSup(tmp);
+  await sup.spawn({ name: 'stubborn', cmd: stubborn, port: 3179 });
+  const start = Date.now();
+  await sup.kill('stubborn');
+  assert.ok(Date.now() - start >= 4500, 'expected to wait out the 5s grace');
+  const { isPortFree } = await import('../../src/dot/store.js');
+  assert.equal(await isPortFree(3179), true);
+});

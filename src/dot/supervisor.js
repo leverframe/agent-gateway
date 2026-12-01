@@ -240,6 +240,7 @@ export default class DotSupervisor {
     };
     if (force) {
       signalGroup('SIGKILL');
+      await this._awaitGroupGone(groupAlive, 2000);
       return;
     }
     signalGroup('SIGTERM');
@@ -249,20 +250,33 @@ export default class DotSupervisor {
     while (groupAlive() && Date.now() < deadline) {
       await new Promise((r) => setTimeout(r, 100));
     }
-    if (groupAlive()) signalGroup('SIGKILL');
+    if (groupAlive()) {
+      signalGroup('SIGKILL');
+      await this._awaitGroupGone(groupAlive, 2000);
+    }
+  }
+
+  /** Poll until the process group is reaped (SIGKILL takes effect asynchronously). */
+  async _awaitGroupGone(groupAlive, capMs) {
+    const deadline = Date.now() + capMs;
+    while (groupAlive() && Date.now() < deadline) {
+      await new Promise((r) => setTimeout(r, 50));
+    }
   }
 
   async kill(name, { force = false } = {}) {
-    // Minimal for Task 7 tests; completed in Task 9.
     const dot = this.store.get(name);
-    if (!dot) throw new UnknownDotError(`unknown dot "${name}"`);
+    if (!dot) throw new UnknownDotError(`unknown dot "${name}" (known: ${this.store.list().map((d) => d.name).join(', ') || 'none'})`);
+
     const timer = this.restartTimers.get(name);
     if (timer) { clearTimeout(timer); this.restartTimers.delete(name); }
     dot._killing = true;
+
     await this._killChild(dot, { force });
+
     this.children.delete(name);
     this.store.remove(name);
-    return dot;
+    return { name, id: dot.id, logFile: dot.logFile }; // log kept per spec §6
   }
 
   summary() {
