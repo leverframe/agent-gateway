@@ -54,8 +54,12 @@ export default class DotStore {
     return this.data.dots.find((d) => d.id === id) ?? null;
   }
 
-  /** Slug-validate + uniqueness-check: present-but-stopped (non-live) entries still block name reuse. */
-  validateName(name) {
+  /**
+   * Slug-validate + uniqueness-check. Default: any present entry blocks reuse.
+   * allowReclaim: crashed/stopped entries may be reclaimed (spec §6 crash-loop
+   * recovery respawns under the same name); live states still hard-conflict.
+   */
+  validateName(name, { allowReclaim = false } = {}) {
     if (!NAME_RE.test(name)) {
       throw new NameConflictError(
         `invalid name "${name}": must match /^[a-z][a-z0-9-]{1,31}$/ (lowercase, starts with a letter)`
@@ -63,6 +67,7 @@ export default class DotStore {
     }
     const existing = this.get(name);
     if (existing) {
+      if (allowReclaim && ['crashed', 'stopped'].includes(existing.state)) return name;
       throw new NameConflictError(`name "${name}" already in use (state: ${existing.state})`);
     }
     return name;

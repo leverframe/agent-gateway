@@ -284,3 +284,56 @@ test('spawn: full env kept in memory, only filtered env persisted', skipWin, asy
   await sup.kill('envy');
   assert.equal(sup.envs.has('envy'), false);
 });
+
+test('spawn reclaim: crashed name reuses id + logFile, preserves old log', skipWin, async () => {
+  const tmp = tmpEnv();
+  const { store, sup } = makeSup(tmp, { spawnTimeoutMs: 800 });
+  await assert.rejects(
+    () => sup.spawn({ name: 'rec', cmd: SILENT_CMD, port: 3195 }),
+    SpawnTimeoutError
+  );
+  const crashed = store.get('rec');
+  assert.equal(crashed.state, 'crashed');
+  const oldId = crashed.id;
+  const oldLogFile = crashed.logFile;
+  const oldLog = fs.readFileSync(oldLogFile, 'utf8');
+  assert.ok(oldLog.includes('spawn'));
+
+  const again = await sup.spawn({ name: 'rec', cmd: HEALTHY_CMD(3195), port: 3195 });
+  assert.equal(again.state, 'running');
+  assert.equal(again.id, oldId);          // id reused per spec §6
+  assert.equal(again.logFile, oldLogFile); // log file reused
+  const newLog = fs.readFileSync(oldLogFile, 'utf8');
+  assert.ok(newLog.startsWith(oldLog), 'old log preserved (append, not truncate)');
+  await sup.kill('rec');
+});
+
+test('spawn: live (running) name still hard-conflicts', skipWin, async () => {
+  const tmp = tmpEnv();
+  const { sup } = makeSup(tmp);
+  await sup.spawn({ name: 'live', cmd: HEALTHY_CMD(3196), port: 3196 });
+  await assert.rejects(() => sup.spawn({ name: 'live', cmd: HEALTHY_CMD(3196), port: 3196 }),
+    (e) => e.name === 'NameConflictError');
+  await sup.kill('live');
+});
+
+test('spawn reclaim: crashTimes cleared so breaker starts fresh', skipWin, async () => {
+  const tmp = tmpEnv();
+  const webhooks = [];
+  const { store, sup } = makeSup(tmp, {
+    spawnTimeoutMs: 6000, backoffBaseMs: 20, crashLoopWindowMs: 20000, crashLoopMax: 3,
+    webhookUrl: 'http://127.0.0.1:39999/hook',
+  });
+  sup._sendAlert = async (msg) => webhooks.push(msg);
+  const poison = `node -e "const h=require('http');const s=h.createServer((q,r)=>r.end(JSON.stringify({ok:true})));s.listen(3197,'127.0.0.1');setTimeout(()=>process.exit(2),250)"`;
+  await sup.spawn({ name: 'loopy', cmd: poison, port: 3197 });
+  const tripped = await waitFor(() => store.get('loopy'), (d) => d.state === 'crashed', 15000);
+  assert.equal(tripped.state, 'crashed');
+  assert.ok(tripped.crashTimes.length >= 1);
+
+  const fresh = await sup.spawn({ name: 'loopy', cmd: HEALTHY_CMD(3197), port: 3197 });
+  assert.equal(fresh.state, 'running');
+  assert.deepEqual(store.get('loopy').crashTimes, []); // breaker starts fresh
+  assert.equal(store.get('loopy').restarts, 0);
+  await sup.kill('loopy');
+});
