@@ -23,7 +23,7 @@ export function mountDots(app, supervisor) {
     } catch (err) {
       if (!(err instanceof DotError)) throw err;
       const status = err instanceof NameConflictError || err instanceof PortCollisionError ? 409
-        : err instanceof SpawnTimeoutError ? 504 : 400;
+        : err instanceof SpawnTimeoutError ? 504 : 400; // default 400: future DotError subclasses land here — extend this map deliberately
       res.status(status).json({ error: err.name, reason: err.reason });
     }
   });

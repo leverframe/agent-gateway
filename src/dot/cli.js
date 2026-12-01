@@ -30,6 +30,8 @@ export function parseArgs(argv) {
     else positional.push(a);
   }
 
+  if (!verb) throw new Error(usage); // bare `dot` prints usage, not `unknown verb "undefined"`
+
   switch (verb) {
     case 'spawn': {
       const { name, cmd, ...rest } = opts; // --name/--cmd are positional fields, not output opts
@@ -110,12 +112,16 @@ export async function main(argv, { gatewayUrl = process.env.DOT_GATEWAY_URL || '
       }
       case 'logs': {
         if (parsed.opts.follow) {
-          // Client-side tail: re-fetch the tail every 2s until Ctrl-C.
+          // Client-side tail: re-fetch the tail every 2s until Ctrl-C or the dot is gone.
           const qs = new URLSearchParams();
           qs.set('lines', String(parsed.opts.n || 20));
           for (;;) {
             const { res, body } = await api(gatewayUrl, `/dots/${parsed.name}/logs?${qs}`, undefined, fetchImpl);
-            if (res.ok) console.clear?.(), console.log(body);
+            if (!res.ok) {
+              console.error(`dot "${parsed.name}" gone (HTTP ${res.status})`);
+              return 1;
+            }
+            console.clear?.(), console.log(body);
             await new Promise((r) => setTimeout(r, 2000));
           }
         }

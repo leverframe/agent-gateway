@@ -38,6 +38,10 @@ export default class Gateway {
   }
 
   async start() {
+    // JSON body parser — the /dots API depends on it; without it POST bodies
+    // never reach handlers as objects.
+    this.app.use(express.json());
+
     // Restart safety: load the journal first, then report any messages a
     // previous run accepted but never finished — these are the turns that
     // used to disappear silently on a restart.
@@ -146,6 +150,7 @@ export default class Gateway {
   async shutdown() {
     console.log('Shutting down gateway...');
 
+    // Dots die before the drain — deliberate: dots are disjoint from router agents today.
     await this.supervisor.stopAll();
 
     // Drain in-flight messages first so a planned restart does not kill

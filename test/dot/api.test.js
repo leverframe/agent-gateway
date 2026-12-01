@@ -87,7 +87,7 @@ test('GET /dots/:name/logs returns last N lines; ?lines=5 honored', skipWin, asy
   await sup.kill('logger');
 });
 
-test('Gateway wiring: constructor builds supervisor; /health payload includes dots summary', async (t) => {
+test('Gateway wiring: real boot — /health has dots; /dots/spawn parses JSON body', async (t) => {
   const { default: Gateway } = await import('../../src/gateway/Gateway.js');
   const fs = await import('node:fs');
   const os = await import('node:os');
@@ -98,7 +98,30 @@ test('Gateway wiring: constructor builds supervisor; /health payload includes do
     gateway: { testMode: true }, discord: {}, drainTimeoutMs: 500, alertWebhookUrl: '',
     dotStorePath: path.join(dir, 'dots.json'), dotLogsDir: path.join(dir, 'logs') };
   const gw = new Gateway(cfg);
-  assert.ok(gw.supervisor, 'gateway exposes supervisor');
-  assert.ok(typeof gw.supervisor.summary === 'function');
-  assert.ok(typeof gw.store.load === 'function');
+  const net = await import('node:net');
+  const blocker = net.createServer(); // occupies the pinned port → instant 409, no child spawn
+  await new Promise((r) => blocker.listen(3192, '127.0.0.1', r));
+  t.after(async () => {
+    await gw.shutdown();
+    await new Promise((r) => blocker.close(r));
+  });
+  await gw.start();
+  // start() may resolve before the listen callback fires (no plugins = no awaits).
+  if (!gw.server.listening) await new Promise((r) => gw.server.once('listening', r));
+  const base = `http://127.0.0.1:${gw.server.address().port}`;
+
+  const health = await fetch(`${base}/health`);
+  assert.equal(health.status, 200);
+  assert.ok(Array.isArray((await health.json()).dots), '/health must expose a dots array');
+
+  // Body-parser proof: "xx" is a VALID name and "x" a non-empty cmd, so a
+  // parsed request reaches the port check and yields 409 PortCollisionError.
+  // A 400 here means req.body went unparsed (name undefined → invalid-name).
+  const res = await fetch(`${base}/dots/spawn`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: 'xx', cmd: 'x', port: 3192 }),
+  });
+  const body = await res.json(); // a non-JSON response fails the test here
+  assert.ok(body.error || body.reason, `expected structured error body, got ${JSON.stringify(body)}`);
+  assert.notEqual(res.status, 400, '400 on a valid name means the JSON body was never parsed');
 });
