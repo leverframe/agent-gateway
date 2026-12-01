@@ -36,64 +36,6 @@ export default class DotSupervisor {
     this.spawning = new Set(); // names with an in-flight spawn (concurrency guard)
   }
 
-  async spawn({ name, cmd, port = null, cwd = null, env = {}, wait = true }) {
-    this.store.validateName(name, { allowReclaim: true });
-
-    const taken = new Set(
-      this.store.list()
-        .filter((d) => !['stopped', 'crashed'].includes(d.state))
-        .map((d) => d.port)
-    );
-    let chosen;
-    if (port != null) {
-      if (!(await isPortFree(port))) {
-        throw new PortCollisionError(`pinned port ${port} is in use — pick another or omit --port`);
-      }
-      chosen = port;
-    } else {
-      chosen = await findFreePort(this.opts.portMin, this.opts.portMax, taken);
-    }
-
-    // Spec §6: crash-loop recovery = another spawn with the same name — id and
-    // log file are reused, runtime fields reset for a fresh lifecycle.
-    const existing = this.store.get(name);
-    const reclaiming = !!existing && ['crashed', 'stopped'].includes(existing.state);
-    const id = reclaiming ? existing.id : this.store.allocateId();
-    const dot = {
-      id,
-      name,
-      state: 'starting',
-      cmd,
-      cwd: cwd ?? process.cwd(),
-      port: chosen,
-      host: '127.0.0.1',
-      pid: null,
-      createdAt: reclaiming ? existing.createdAt : new Date().toISOString(),
-      startedAt: null,
-      restarts: 0,
-      lastExit: null,
-      crashTimes: [],
-      // Secrets never touch disk: the full env lives only in supervisor memory
-      // (this.envs); dots.json gets the filtered copy. Post-gateway-restart
-      // respawns therefore lose spawn-time secret env — inherent to
-      // secrets-never-persisted.
-      env: DotSupervisor._filterEnv(env),
-      logFile: reclaiming ? existing.logFile : path.join(this.opts.logsDir, `${id}-${name}.log`),
-    };
-    this.envs.set(name, env);
-    if (reclaiming) {
-      Object.assign(existing, dot); // same record, same id/logFile; appends to the old log
-      existing._killing = false; // stale flag must not swallow the new lifecycle's exits
-      delete existing._logBytes; // _appendLog re-seeds from statSync (logFile reused)
-      this.store.save();
-      await this._startChild(existing, wait);
-      return existing;
-    }
-    this.store.add(dot);
-    await this._startChild(dot, wait);
-    return dot;
-  }
-
   // Deliberately narrow heuristic: token/key/secret substrings are scrubbed;
   // PASSWORD/PAT/AUTH-style names pass — documented trade-off, not an accident.
   static _filterEnv(env) {

@@ -53,7 +53,7 @@ export function mountDots(app, supervisor) {
     if (!supervisor.store.get(req.params.name)) {
       return res.status(404).json(unknownBody(req.params.name));
     }
-    const lines = Math.min(parseInt(req.query.lines || '50', 10) || 50, 500);
+    const lines = Math.max(1, Math.min(parseInt(req.query.lines || '50', 10) || 50, 500));
     res.type('text/plain').send(supervisor.tail(req.params.name, lines));
   });
 }
